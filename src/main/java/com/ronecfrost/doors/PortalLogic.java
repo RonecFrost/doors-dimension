@@ -61,6 +61,56 @@ final class PortalLogic {
     static void syncNearby(ServerLevel l,BlockPos pos){
         for(ServerPlayer p:l.players())if(p.distanceToSqr(Vec3.atCenterOf(pos))<=RANGE*(double)RANGE)sync(p);
     }
+    /**
+     * An anchor owns exactly one ritual portal pair. Remove the pair, never the realm
+     * or any ordinary coded doors. Checking actual loaded block state also catches
+     * explosion/command removal, while respecting cancelled player breaks.
+     */
+    static void cleanupAnchors(MinecraftServer server){
+        Set<String> validLinks=new HashSet<>();
+        List<Realms.End> affected=new ArrayList<>();
+        boolean changed=false;
+        var anchors=Realms.state.anchors.entrySet().iterator();
+        while(anchors.hasNext()){
+            var entry=anchors.next();
+            Realms.End beacon=Realms.End.fromKey(entry.getKey());
+            ServerLevel level=beacon.level(server);
+            if(level!=null&&level.hasChunkAt(beacon.pos())&&!level.getBlockState(beacon.pos()).is(Blocks.BEACON)){
+                anchors.remove();
+                changed=true;
+            }else if(entry.getValue().link!=null&&!entry.getValue().link.isEmpty()){
+                validLinks.add(entry.getValue().link);
+            }
+        }
+        // Also repair orphan ritual pairs left by 0.2.0.
+        var links=Realms.state.links.entrySet().iterator();
+        while(links.hasNext()){
+            var entry=links.next();var link=entry.getValue();
+            if(!link.ritual||validLinks.contains(entry.getKey()))continue;
+            for(var endpoint:link.ends){
+                Realms.open.remove(endpoint.key());
+                affected.add(endpoint);
+                // Only remove legacy physical ritual doors not yet migrated to planes.
+                // Never remove a normal block built at an already migrated endpoint.
+                ServerLevel level=endpoint.level(server);
+                if(level!=null&&level.hasChunkAt(endpoint.pos())&&(link.facings==null||!link.facings.containsKey(endpoint.key()))){
+                    BlockPos pos=endpoint.pos();
+                    if(level.getBlockState(pos).is(Blocks.OAK_DOOR)&&DoorsEvents.door(level,pos)){
+                        level.setBlock(pos.above(),Blocks.AIR.defaultBlockState(),2);
+                        level.setBlock(pos,Blocks.AIR.defaultBlockState(),3);
+                    }
+                }
+            }
+            links.remove();changed=true;
+        }
+        if(changed){
+            Realms.save();
+            for(var endpoint:affected){
+                ServerLevel level=endpoint.level(server);
+                if(level!=null)syncNearby(level,endpoint.pos());
+            }
+        }
+    }
     static void expire(MinecraftServer server){
         // Close temporary portals even if all players have walked away.
         for(var link:Realms.state.links.values()){

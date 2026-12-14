@@ -115,7 +115,7 @@ public final class DoorsEvents {
         BlockPos free=null;
         for(int radius=0;radius<=8&&free==null;radius++)for(int dx=-radius;dx<=radius&&free==null;dx++)for(int dz=-radius;dz<=radius;dz++){
             BlockPos q=b.offset(dx,0,dz);
-            if(target.getBlockState(q).isAir()&&target.getBlockState(q.above()).isAir()&&target.getBlockState(q.below()).isFaceSturdy(target,q.below(),Direction.UP)){free=q;break;}
+            if(target.getBlockState(q).isAir()&&target.getBlockState(q.above()).isAir()&&target.getBlockState(q.below()).isFaceSturdy(target,q.below(),Direction.UP)&&Realms.linkAt(Realms.End.at(target,q))==null){free=q;break;}
         }
         if(free==null){msg(p,"No free hub entrance at the destination.");return;}
         if(!source.getBlockState(a).isAir()||!source.getBlockState(a.above()).isAir()||!ritual(source,beacon))return;
@@ -166,6 +166,7 @@ public final class DoorsEvents {
         if(e.getEntity() instanceof ServerPlayer p && p.isAlive())PortalLogic.tick(p);
     }
     @SubscribeEvent public static void serverTick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post e){
+        PortalLogic.cleanupAnchors(e.getServer());
         PortalLogic.expire(e.getServer());
     }
     @SubscribeEvent public static void broken(BlockEvent.BreakEvent e){
@@ -176,6 +177,7 @@ public final class DoorsEvents {
             if(link!=null&&link.ritual){e.setCanceled(true);return;}
             Realms.remove(endpoint);
         }
-        if(e.getState().is(Blocks.BEACON)){var a=Realms.state.anchors.remove(Realms.End.at(l,p).key());if(a!=null){Realms.save();}}
+        // Beacon removal is checked against the actual block after the break, including explosions and commands.
+        // Do not mutate the anchor here: BreakEvent may still be canceled by another mod.
     }
 }
