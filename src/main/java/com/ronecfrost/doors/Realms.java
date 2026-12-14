@@ -25,7 +25,7 @@ public final class Realms {
     static class Realm { String id,name,originWorld; int originX,originZ; Realm(String n,ServerLevel l,BlockPos p){id=UUID.randomUUID().toString();name=n;originWorld=l.dimension().location().toString();originX=p.getX();originZ=p.getZ();} }
     static record End(String world,int x,int y,int z) {
         static End at(Level l,BlockPos p){return new End(l.dimension().location().toString(),p.getX(),p.getY(),p.getZ());}
-        static End fromKey(String key){String[] parts=key.split("\\\\|",-1);if(parts.length!=4)throw new IllegalArgumentException("Invalid endpoint key");return new End(parts[0],Integer.parseInt(parts[1]),Integer.parseInt(parts[2]),Integer.parseInt(parts[3]));}
+        static End fromKey(String key){String[] parts=key.split(java.util.regex.Pattern.quote("|"),-1);if(parts.length!=4)throw new IllegalArgumentException("Invalid endpoint key");return new End(parts[0],Integer.parseInt(parts[1]),Integer.parseInt(parts[2]),Integer.parseInt(parts[3]));}
         BlockPos pos(){return new BlockPos(x,y,z);}
         String key(){return world+"|"+x+"|"+y+"|"+z;}
         ServerLevel level(MinecraftServer s){return s.getLevel(ResourceKey.create(Registries.DIMENSION,ResourceLocation.parse(world)));}
