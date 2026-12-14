@@ -10,8 +10,7 @@
         "n": "true"
       },
       "apply": {
-        "model": "doorsdimension:block/dust_n",
-        "y": 0
+        "model": "doorsdimension:block/dust_n"
       }
     },
     {
@@ -19,8 +18,7 @@
         "ne": "true"
       },
       "apply": {
-        "model": "doorsdimension:block/dust_ne",
-        "y": 0
+        "model": "doorsdimension:block/dust_ne"
       }
     },
     {
@@ -28,8 +26,7 @@
         "e": "true"
       },
       "apply": {
-        "model": "doorsdimension:block/dust_n",
-        "y": 90
+        "model": "doorsdimension:block/dust_e"
       }
     },
     {
@@ -37,8 +34,7 @@
         "se": "true"
       },
       "apply": {
-        "model": "doorsdimension:block/dust_ne",
-        "y": 90
+        "model": "doorsdimension:block/dust_se"
       }
     },
     {
@@ -46,8 +42,7 @@
         "s": "true"
       },
       "apply": {
-        "model": "doorsdimension:block/dust_n",
-        "y": 180
+        "model": "doorsdimension:block/dust_s"
       }
     },
     {
@@ -55,8 +50,7 @@
         "sw": "true"
       },
       "apply": {
-        "model": "doorsdimension:block/dust_ne",
-        "y": 180
+        "model": "doorsdimension:block/dust_sw"
       }
     },
     {
@@ -64,8 +58,7 @@
         "w": "true"
       },
       "apply": {
-        "model": "doorsdimension:block/dust_n",
-        "y": 270
+        "model": "doorsdimension:block/dust_w"
       }
     },
     {
@@ -73,8 +66,7 @@
         "nw": "true"
       },
       "apply": {
-        "model": "doorsdimension:block/dust_ne",
-        "y": 270
+        "model": "doorsdimension:block/dust_nw"
       }
     }
   ]

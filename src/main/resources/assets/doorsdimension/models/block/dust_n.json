@@ -1,68 +1,25 @@
 {
+  "render_type": "minecraft:cutout",
   "textures": {
-    "gold": "minecraft:block/gold_block",
-    "particle": "minecraft:block/gold_block"
+    "dust": "doorsdimension:block/dust_n",
+    "particle": "doorsdimension:block/dust_center"
   },
   "elements": [
     {
       "from": [
-        7,
-        0.12,
+        0,
+        0.2,
         0
       ],
       "to": [
-        9,
-        0.3,
-        8
+        16,
+        0.2,
+        16
       ],
+      "shade": false,
       "faces": {
         "up": {
-          "texture": "#gold",
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ]
-        },
-        "down": {
-          "texture": "#gold",
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ]
-        },
-        "north": {
-          "texture": "#gold",
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ]
-        },
-        "south": {
-          "texture": "#gold",
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ]
-        },
-        "east": {
-          "texture": "#gold",
-          "uv": [
-            0,
-            0,
-            16,
-            16
-          ]
-        },
-        "west": {
-          "texture": "#gold",
+          "texture": "#dust",
           "uv": [
             0,
             0,
