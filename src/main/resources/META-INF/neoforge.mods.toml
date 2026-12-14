@@ -1,0 +1,28 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+[[mods]]
+modId="doorsdimension"
+version="0.1.0"
+displayName="Doors Dimension"
+description='''Named pocket realms connected through ordinary doors.'''
+[[dependencies.doorsdimension]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.209,21.2)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.doorsdimension]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.21.2)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.doorsdimension]]
+modId="dynamicdimensions"
+type="required"
+versionRange="[0.9.1,)"
+ordering="AFTER"
+side="BOTH"
+[[mixins]]
+config="doorsdimension.mixins.json"

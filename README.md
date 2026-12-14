@@ -1,1 +1,23 @@
-# doors-dimension
+# Doors Dimension
+Minecraft 1.21.1 / NeoForge 21.1.209 / Java 21. Experimental development source.
+
+## Dependencies
+Install Dynamic Dimensions AR Edition 0.9.1 for NeoForge 1.21.1 and its required Bad Packets 0.8.2 on client and server. The runtime world adapter uses the DynamicDimensionRegistry load API and never calls the destructive create API.
+
+## Ritual layout
+D = enriched gold dust, B = vanilla beacon, . = empty. Same level, solid blocks beneath. No beacon pyramid required.
+```
+..DDDDD..
+.D..D..D.
+D..DDD..D
+D.D.D.D.D
+DDDDBDDDD
+D.D.D.D.D
+D..DDD..D
+.D..D..D.
+..DDDDD..
+```
+Craft dust using four gold nuggets around redstone (8 output). Craft a linking node from two paper, an ink sac, and a feather. Right-click a valid beacon to enter a new or existing name, then right-click an active beacon with a node to attune it. Right-click the note in air to edit its code. Apply identical attuned nodes to two doors, at least one in that realm. Shift-left-click a paired door to open or close the magical passage, then walk through. Ordinary clicks, block identity, and redstone stay vanilla.
+
+## Prototype caveats
+No in-game tests yet. Magical openings currently use the ordinary open-door appearance, rather than a black portal surface. Player traversal only. Name is the recovery credential; don't share private names. Dust and note temporarily reuse vanilla textures. Voidstone regenerates via random ticks within its 10 original layers. Runtime world restoration, lighting mixins, portal collision and dedicated-server behavior must be verified before using an important save. First anchor defines coordinate origin; external hubs use 20x X/Z offsets, and may move a few blocks to avoid overwriting builds. Independent realms use normal world bounds. No permanent forced chunk loading.

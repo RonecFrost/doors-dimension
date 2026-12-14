@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.ronecfrost.doors.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "LevelLightMixin"
+  ],
+  "client": [
+    "RenderLightMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
