@@ -33,8 +33,21 @@ public final class DoorsNetwork {
         });
         public Type<Portals> type(){return TYPE;}
     }
+    public record LockView(String world,String key,java.util.List<net.minecraft.core.BlockPos> doors) implements CustomPacketPayload {
+        static final Type<LockView> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(DoorsMod.ID,"lock_view"));
+        static final StreamCodec<FriendlyByteBuf,LockView> CODEC=StreamCodec.of((b,v)->{
+            b.writeUtf(v.world,256);b.writeUtf(v.key,64);b.writeVarInt(v.doors.size());for(var p:v.doors)b.writeBlockPos(p);
+        },b->{
+            String world=b.readUtf(256),key=b.readUtf(64);int count=b.readVarInt();
+            if(count<0||count>128)throw new IllegalArgumentException("Invalid lock view");
+            java.util.List<net.minecraft.core.BlockPos> doors=new java.util.ArrayList<>();for(int i=0;i<count;i++)doors.add(b.readBlockPos());
+            return new LockView(world,key,java.util.List.copyOf(doors));
+        });
+        public Type<LockView> type(){return TYPE;}
+    }
     static void register(RegisterPayloadHandlersEvent event){
-        var r=event.registrar("2");
+        var r=event.registrar("3");
+        r.playToClient(LockView.TYPE,LockView.CODEC,(p,c)->c.enqueueWork(()->PortalRenderer.locks(p)));
         r.playToClient(Portals.TYPE,Portals.CODEC,(p,c)->c.enqueueWork(()->PortalRenderer.accept(p)));
         r.playToClient(Open.TYPE,Open.CODEC,(p,c)->c.enqueueWork(()->DoorsScreen.open(p)));
         r.playToServer(Submit.TYPE,Submit.CODEC,(p,c)->c.enqueueWork(()->{if(c.player() instanceof ServerPlayer player)DoorsEvents.submit(player,p.text);}));

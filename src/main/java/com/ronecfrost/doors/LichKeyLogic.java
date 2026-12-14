@@ -22,7 +22,7 @@ final class LichKeyLogic {
         String prefix=DoorsMod.ID+":"+Realms.PREFIX;
         return e.world().startsWith(prefix)?e.world().substring(prefix.length()):"";
     }
-    private static void remove(MinecraftServer server,String key){
+    static void remove(MinecraftServer server,String key){
         Escape e=active.remove(key);
         if(e!=null){
             ServerLevel l=e.source.level(server);
@@ -75,6 +75,7 @@ final class LichKeyLogic {
         String key=DoorsEvents.note(stack).getString("lichKey");
         Realms.End target=Realms.state.keys.get(key);
         if(target==null){DoorsEvents.msg(p,"This Lich Key needs a destination door.");return;}
+        if(DoorLocks.locked(target)){DoorsEvents.msg(p,"The destination door cannot be opened.");return;}
         if(!Realms.anchored(realm(target))){DoorsEvents.msg(p,"The destination dimension has no active anchor.");return;}
         ServerLevel dest=target.level(server);
         if(dest==null){DoorsEvents.msg(p,"Destination is not loaded.");return;}
@@ -101,7 +102,7 @@ final class LichKeyLogic {
     }
     static List<DoorsNetwork.Plane> planes(ServerPlayer p,int range){
         return active.values().stream().filter(e->e.source.world().equals(p.serverLevel().dimension().location().toString())
-            &&PortalLogic.clock(p.serverLevel().getServer())<e.expires&&Realms.anchored(realm(e.target))&&p.distanceToSqr(Vec3.atCenterOf(e.source.pos()))<=range*(double)range)
+            &&PortalLogic.clock(p.serverLevel().getServer())<e.expires&&Realms.anchored(realm(e.target))&&!DoorLocks.locked(e.target)&&p.distanceToSqr(Vec3.atCenterOf(e.source.pos()))<=range*(double)range)
             .limit(512).map(e->new DoorsNetwork.Plane(e.source.pos(),e.facing.getAxis()==Direction.Axis.X)).toList();
     }
     static boolean enter(ServerPlayer p){
@@ -112,7 +113,7 @@ final class LichKeyLogic {
             double dx=Math.abs(p.getX()-q.getX()-.5),dz=Math.abs(p.getZ()-q.getZ()-.5);
             boolean x=e.facing.getAxis()==Direction.Axis.X;
             if((x?dx:dz)>.28||(x?dz:dx)>.5||p.getY()<q.getY()-.1||p.getY()>q.getY()+1.9)continue;
-            if(PortalLogic.clock(server)>=e.expires||!air(l,q)||!Realms.anchored(realm(e.target))||!e.target.equals(Realms.state.keys.get(e.key))){remove(server,e.key);continue;}
+            if(PortalLogic.clock(server)>=e.expires||!air(l,q)||!Realms.anchored(realm(e.target))||!e.target.equals(Realms.state.keys.get(e.key))||DoorLocks.locked(e.target)){remove(server,e.key);continue;}
             ServerLevel dest=e.target.level(server);
             if(dest==null){remove(server,e.key);return false;}
             dest.getChunkAt(e.target.pos());
@@ -139,7 +140,7 @@ final class LichKeyLogic {
         if(changed)Realms.save();
         for(var e:new ArrayList<>(active.values())){
             ServerLevel l=e.source.level(server);
-            if(l==null||PortalLogic.clock(server)>=e.expires||!air(l,e.source.pos())||!Realms.anchored(realm(e.target))||!e.target.equals(Realms.state.keys.get(e.key)))remove(server,e.key);
+            if(l==null||PortalLogic.clock(server)>=e.expires||!air(l,e.source.pos())||!Realms.anchored(realm(e.target))||!e.target.equals(Realms.state.keys.get(e.key))||DoorLocks.locked(e.target))remove(server,e.key);
         }
     }
 }

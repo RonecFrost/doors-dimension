@@ -57,14 +57,24 @@ public final class DoorsEvents {
     @SubscribeEvent public static void use(PlayerInteractEvent.RightClickBlock e){
         Level l=e.getLevel();BlockPos pos=e.getPos();ItemStack stack=e.getItemStack();
         if(stack.is(DoorsMod.LICH_KEY.get())){
-            if(l.getBlockState(pos).getBlock() instanceof DoorBlock){
-                cancel(e);
-                if(e.getEntity() instanceof ServerPlayer p&&l instanceof ServerLevel sl)LichKeyLogic.bind(p,sl,lower(l,pos),stack);
-            }else if(e.getEntity().isShiftKeyDown()){
-                // Only an air click summons a portal; prevent use-on-block fallback.
-                cancel(e);
+            cancel(e);
+            if(e.getEntity() instanceof ServerPlayer p&&l instanceof ServerLevel sl){
+                BlockPos doorPos=lower(l,pos);
+                boolean unbound=!Realms.state.keys.containsKey(note(stack).getString("lichKey"));
+                boolean bindable=Realms.isRealm(l)&&door(l,doorPos)&&Realms.linkAt(Realms.End.at(l,doorPos))==null;
+                if(bindable&&(unbound||p.isShiftKeyDown()))LichKeyLogic.bind(p,sl,doorPos,stack);
+                else LichKeyLogic.open(p,stack);
             }
             return;
+        }
+        if(stack.isEmpty()&&e.getEntity().isShiftKeyDown()&&l.getBlockState(pos).getBlock() instanceof DoorBlock){
+            if(l.isClientSide){return;} // server determines whether a node is attached
+            if(e.getEntity() instanceof ServerPlayer p&&l instanceof ServerLevel sl){
+                var endpoint=Realms.End.at(l,lower(l,pos));
+                if(Realms.state.nodes.containsKey(endpoint.key())){
+                    cancel(e);DoorAttachments.retrieve(p,sl,endpoint);return;
+                }
+            }
         }
         if(l.getBlockState(pos).getBlock() instanceof DustBlock && stack.isEmpty()){
             cancel(e);
@@ -113,7 +123,6 @@ public final class DoorsEvents {
     }
     @SubscribeEvent public static void item(PlayerInteractEvent.RightClickItem e){
         if(e.getItemStack().is(DoorsMod.LICH_KEY.get())){
-            if(!e.getEntity().isShiftKeyDown())return;
             e.setCanceled(true);e.setCancellationResult(InteractionResult.SUCCESS);
             if(e.getEntity() instanceof ServerPlayer p)LichKeyLogic.open(p,e.getItemStack());
             return;
@@ -189,25 +198,34 @@ public final class DoorsEvents {
         if(!Realms.anchored(realm)){msg(p,"This dimension has no active anchor.");return;}
         if(!door(l,pos))return;
         var endpoint=Realms.End.at(l,pos);if(Realms.keyReserved(endpoint)){msg(p,"This door is reserved by a Lich Key.");return;}var old=Realms.linkAt(endpoint);
-        if(old!=null){
-            if(p.isShiftKeyDown()&&!old.ritual&&old.realm.equals(realm)&&old.code.equals(code)){Realms.remove(endpoint);msg(p,"Door unlinked.");}
-            else msg(p,"This door is already linked.");return;
-        }
+        if(old!=null){msg(p,"This door already has a node. Sneak-right-click with an empty hand to retrieve it.");return;}
         String key=realm+"|"+code;
         var link=Realms.state.links.get(key);
         if(link==null)link=new Realms.Link(realm,code,false);
         if(link.ends.size()>=2){msg(p,"This code already has two endpoints.");return;}
         if(link.ends.size()==1&&!Realms.realmId(l).equals(realm)&&!link.ends.getFirst().world().equals(Realms.id(realm).toString())){msg(p,"At least one door must be inside the attuned dimension.");return;}
-        link.ends.add(endpoint);Realms.state.links.put(key,link);Realms.save();msg(p,link.ends.size()==2?"Doors linked.":"First endpoint inscribed.");
+        // Store the complete item (including custom components) before consuming it.
+        if(!DoorAttachments.attach(l,endpoint,stack)){msg(p,"Could not attach this node.");return;}
+        link.ends.add(endpoint);Realms.state.links.put(key,link);Realms.save();
+        msg(p,link.ends.size()==2?"Doors linked.":"Linking Node attached.");
     }
     @SubscribeEvent public static void punch(PlayerInteractEvent.LeftClickBlock e){
-        if(!e.getEntity().isShiftKeyDown()||!(e.getLevel().getBlockState(e.getPos()).getBlock() instanceof DoorBlock))return;
+        if(!(e.getLevel().getBlockState(e.getPos()).getBlock() instanceof DoorBlock))return;
+        boolean keyHeld=e.getEntity().getMainHandItem().is(DoorsMod.LICH_KEY.get());
+        if(keyHeld){
+            e.setCanceled(true);
+            if(e.getAction()==PlayerInteractEvent.LeftClickBlock.Action.START&&e.getEntity() instanceof ServerPlayer p&&e.getLevel() instanceof ServerLevel l)
+                DoorLocks.toggle(p,l,lower(l,e.getPos()),p.getMainHandItem());
+            return;
+        }
+        if(!e.getEntity().isShiftKeyDown())return;
         if(!(e.getEntity() instanceof ServerPlayer p)||!(e.getLevel() instanceof ServerLevel l))return;
         var endpoint=Realms.End.at(l,lower(l,e.getPos()));var link=Realms.linkAt(endpoint);
         if(link==null||link.ends.size()!=2)return;
         e.setCanceled(true);
         if(e.getAction()!=PlayerInteractEvent.LeftClickBlock.Action.START)return;
         if(link.ritual)return;
+        if(DoorLocks.locked(endpoint))return;
         PortalLogic.cleanupAnchors(l.getServer());
         if(!Realms.anchored(link.realm)){msg(p,"This dimension has no active anchor.");return;}
         if(Realms.open.remove(endpoint.key())!=null){setOpen(l,endpoint.pos(),false);PortalLogic.syncNearby(l,endpoint.pos());return;}
@@ -225,6 +243,10 @@ public final class DoorsEvents {
         PortalLogic.cleanupDoors(e.getServer());
         PortalLogic.expire(e.getServer());
         LichKeyLogic.cleanup(e.getServer());
+        DoorLocks.cleanup(e.getServer());
+    }
+    @SubscribeEvent public static void itemLeft(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent e){
+        DoorLocks.entityLeft(e);
     }
     @SubscribeEvent public static void placed(BlockEvent.EntityPlaceEvent e){
         if(e.getLevel() instanceof ServerLevel l && e.getPlacedBlock().is(Blocks.BEACON))

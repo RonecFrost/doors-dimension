@@ -55,7 +55,7 @@ final class PortalLogic {
             if(link.ends.size()!=2||!Realms.anchored(link.realm))continue;
             for(var endpoint:link.ends){
                 if(!near(p,endpoint,range))continue;
-                if(!link.ritual&&!Realms.open.containsKey(endpoint.key()))continue;
+                if(!link.ritual&&(DoorLocks.locked(endpoint)||!Realms.open.containsKey(endpoint.key())))continue;
                 Direction d=facing(l,link,endpoint);if(d==null)continue;
                 if(!link.ritual&&!l.getBlockState(endpoint.pos()).getValue(DoorBlock.OPEN))continue;
                 result.add(new Nearby(link,endpoint,d));
@@ -68,6 +68,7 @@ final class PortalLogic {
         nearby(p,RANGE).stream().sorted(Comparator.comparingDouble(n->p.distanceToSqr(Vec3.atCenterOf(n.endpoint.pos())))).limit(Math.max(0,512-planes.size()))
             .map(n->new DoorsNetwork.Plane(n.endpoint.pos(),n.facing.getAxis()==Direction.Axis.X)).forEach(planes::add);
         PacketDistributor.sendToPlayer(p,new DoorsNetwork.Portals(p.serverLevel().dimension().location().toString(),planes));
+        DoorLocks.sync(p);
     }
     static void syncNearby(ServerLevel l,BlockPos pos){
         for(ServerPlayer p:l.players())if(p.distanceToSqr(Vec3.atCenterOf(pos))<=RANGE*(double)RANGE)sync(p);
@@ -128,7 +129,7 @@ final class PortalLogic {
             }
         }
     }
-    private static void close(MinecraftServer server,Realms.End endpoint,List<Realms.End> affected){
+    static void close(MinecraftServer server,Realms.End endpoint,List<Realms.End> affected){
         if(Realms.open.remove(endpoint.key())!=null){
             ServerLevel l=endpoint.level(server);
             if(l!=null&&l.hasChunkAt(endpoint.pos())&&DoorsEvents.door(l,endpoint.pos()))DoorsEvents.setOpen(l,endpoint.pos(),false);
@@ -145,6 +146,8 @@ final class PortalLogic {
             while(ends.hasNext()){
                 var endpoint=ends.next();ServerLevel l=endpoint.level(server);
                 if(l==null||!l.hasChunkAt(endpoint.pos())||DoorsEvents.door(l,endpoint.pos()))continue;
+                DoorAttachments.drop(l,endpoint);
+                DoorLocks.clearPair(endpoint);
                 ends.remove();close(server,endpoint,affected);affected.add(endpoint);removed=true;changed=true;
             }
             if(removed){
@@ -189,6 +192,7 @@ final class PortalLogic {
             boolean x=n.facing.getAxis()==Direction.Axis.X;
             if((x?dx:dz)>0.28||(x?dz:dx)>0.5||p.getY()<pos.getY()-0.1||p.getY()>pos.getY()+1.9)continue;
             var link=n.link;var b=link.ends.get(0).equals(a)?link.ends.get(1):link.ends.get(0);
+            if(!link.ritual&&DoorLocks.locked(a))continue;
             ServerLevel dest=b.level(l.getServer());
             if(dest==null){DoorsEvents.msg(p,"Destination is not loaded.");DoorsEvents.cooldown.put(p.getUUID(),global+20);return;}
             dest.getChunkAt(b.pos());Direction face=facing(dest,link,b);
