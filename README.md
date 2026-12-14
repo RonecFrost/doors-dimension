@@ -71,3 +71,6 @@ Placed gold dust now starts as an isolated dot, never auto-connects and uses ori
 - Nodes can only be recovered by destroying their attached door. Sneak-right-click is no longer intercepted and the node remains hidden.
 - Temporary magical gateways are still consumed immediately on traversal, but the physical source and destination doors remain open for 100 server ticks (~5 seconds) before closing. Lich Key arrival doors use the same timer. Reopening a magical gateway cancels its pending physical close; ordinary redstone-powered doors are not forcibly closed. Pending timers are kept in the save state and overdue unloaded doors close when loaded again.
 - Arrival yaw points away from the actual exit side of the destination doorway (including the opposite-side fallback if the preferred exit is obstructed). Pitch is retained; permanent anchor planes also align arrival yaw, but stay open. No new dependencies.
+
+## 0.5.2 final polish
+- Fixed diagonal gold dust pinches at tile corners and central dot joins. All four diagonal sprites now use extended transparent canvases at the original pixel scale, with exactly one owner for each shared seam pixel. Straight lines, dust color, ritual layout and all gameplay mechanics remain unchanged.
