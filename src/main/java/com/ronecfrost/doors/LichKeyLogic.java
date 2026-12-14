@@ -55,7 +55,8 @@ final class LichKeyLogic {
         DoorsEvents.msg(p,"Lich Key bound to "+t.getString("realmName"));
     }
     private static boolean air(ServerLevel l,BlockPos q){
-        return l.hasChunkAt(q)&&l.getBlockState(q).isAir()&&l.getBlockState(q.above()).isAir();
+        return l.hasChunkAt(q)&&l.getBlockState(q).getCollisionShape(l,q).isEmpty()
+            &&l.getBlockState(q.above()).getCollisionShape(l,q.above()).isEmpty();
     }
     private static boolean clear(ServerLevel l,BlockPos q){
         return l.hasChunkAt(q)&&l.getWorldBorder().isWithinBounds(q)
@@ -80,8 +81,11 @@ final class LichKeyLogic {
         dest.getChunkAt(target.pos());
         if(!valid(dest,target)){cleanup(server);DoorsEvents.msg(p,"The destination door is missing or linked.");return;}
         if(landing(dest,target)==null){DoorsEvents.msg(p,"The destination is obstructed.");return;}
+        // Re-activation replaces the previous portal, even if aimed at exactly
+        // the same position. There is no persistent used flag or item cooldown.
+        for(var old:new ArrayList<>(active.values()))if(old.owner.equals(p.getUUID())||old.key.equals(key))remove(server,old.key);
         Direction face=p.getDirection();BlockPos origin=p.blockPosition(),chosen=null;
-        // Prefer two blocks ahead. Do not open through walls or overwrite any block.
+        // Prefer two blocks ahead; one block is enough in tight spaces. No physical block is placed.
         for(int distance=1;distance<=2;distance++){
             BlockPos q=origin.relative(face,distance);
             if(!air(l,q)||!l.getWorldBorder().isWithinBounds(q)||!l.mayInteract(p,q)||!l.mayInteract(p,q.above()))break;
@@ -90,16 +94,14 @@ final class LichKeyLogic {
             chosen=q;
         }
         if(chosen==null){DoorsEvents.msg(p,"There is no room to open an escape portal.");return;}
-        // One outstanding portal per key and per summoner.
-        for(var old:new ArrayList<>(active.values()))if(old.owner.equals(p.getUUID())||old.key.equals(key))remove(server,old.key);
         Realms.End source=Realms.End.at(l,chosen);
-        active.put(key,new Escape(key,p.getUUID(),source,target,face,l.getGameTime()+LIFETIME));
+        active.put(key,new Escape(key,p.getUUID(),source,target,face,PortalLogic.clock(server)+LIFETIME));
         PortalLogic.syncNearby(l,chosen);
         DoorsEvents.msg(p,"Escape portal opened.");
     }
     static List<DoorsNetwork.Plane> planes(ServerPlayer p,int range){
         return active.values().stream().filter(e->e.source.world().equals(p.serverLevel().dimension().location().toString())
-            &&Realms.anchored(realm(e.target))&&p.distanceToSqr(Vec3.atCenterOf(e.source.pos()))<=range*(double)range)
+            &&PortalLogic.clock(p.serverLevel().getServer())<e.expires&&Realms.anchored(realm(e.target))&&p.distanceToSqr(Vec3.atCenterOf(e.source.pos()))<=range*(double)range)
             .limit(512).map(e->new DoorsNetwork.Plane(e.source.pos(),e.facing.getAxis()==Direction.Axis.X)).toList();
     }
     static boolean enter(ServerPlayer p){
@@ -110,7 +112,7 @@ final class LichKeyLogic {
             double dx=Math.abs(p.getX()-q.getX()-.5),dz=Math.abs(p.getZ()-q.getZ()-.5);
             boolean x=e.facing.getAxis()==Direction.Axis.X;
             if((x?dx:dz)>.28||(x?dz:dx)>.5||p.getY()<q.getY()-.1||p.getY()>q.getY()+1.9)continue;
-            if(l.getGameTime()>=e.expires||!air(l,q)||!Realms.anchored(realm(e.target))||!e.target.equals(Realms.state.keys.get(e.key))){remove(server,e.key);continue;}
+            if(PortalLogic.clock(server)>=e.expires||!air(l,q)||!Realms.anchored(realm(e.target))||!e.target.equals(Realms.state.keys.get(e.key))){remove(server,e.key);continue;}
             ServerLevel dest=e.target.level(server);
             if(dest==null){remove(server,e.key);return false;}
             dest.getChunkAt(e.target.pos());
@@ -119,8 +121,10 @@ final class LichKeyLogic {
             if(landing==null){remove(server,e.key);DoorsEvents.msg(p,"The escape destination is obstructed.");return false;}
             // Consume the portal before traversal: no second player can use it.
             remove(server,e.key);
-            DoorsEvents.cooldown.put(p.getUUID(),dest.getGameTime()+40);
+            DoorsEvents.cooldown.remove(p.getUUID());
+            PortalLogic.arrive(dest,e.target);
             p.teleportTo(dest,landing.getX()+.5,landing.getY(),landing.getZ()+.5,p.getYRot(),p.getXRot());
+            PortalLogic.sync(p);
             return true;
         }
         return false;
@@ -135,7 +139,7 @@ final class LichKeyLogic {
         if(changed)Realms.save();
         for(var e:new ArrayList<>(active.values())){
             ServerLevel l=e.source.level(server);
-            if(l==null||l.getGameTime()>=e.expires||!air(l,e.source.pos())||!Realms.anchored(realm(e.target))||!e.target.equals(Realms.state.keys.get(e.key)))remove(server,e.key);
+            if(l==null||PortalLogic.clock(server)>=e.expires||!air(l,e.source.pos())||!Realms.anchored(realm(e.target))||!e.target.equals(Realms.state.keys.get(e.key)))remove(server,e.key);
         }
     }
 }

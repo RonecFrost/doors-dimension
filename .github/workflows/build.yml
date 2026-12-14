@@ -22,19 +22,45 @@ jobs:
           gradle-version: '8.14.3'
       - name: Compile and package
         run: gradle build --stacktrace
+      - name: Verify packaged Lich Key texture
+        run: |
+          python3 - <<'PY'
+          import zipfile, struct, zlib, json
+          with zipfile.ZipFile('build/libs/doors-dimension-neoforge-1.21.1-0.4.1.jar') as jar:
+              model=json.loads(jar.read('assets/doorsdimension/models/item/lich_key.json'))
+              ns,path=model['textures']['layer0'].split(':',1)
+              data=jar.read(f'assets/{ns}/textures/{path}.png')
+              assert data[:8]==b'\x89PNG\r\n\x1a\n'
+              offset=8
+              compressed=b''
+              while offset<len(data):
+                  length=struct.unpack_from('>I',data,offset)[0]
+                  kind=data[offset+4:offset+8]
+                  body=data[offset+8:offset+8+length]
+                  crc=struct.unpack_from('>I',data,offset+8+length)[0]
+                  assert zlib.crc32(kind+body)==crc, kind
+                  if kind==b'IHDR':
+                      assert struct.unpack('>IIBBBBB',body)==(16,16,8,6,0,0,0)
+                  if kind==b'IDAT': compressed+=body
+                  offset+=12+length
+                  if kind==b'IEND': break
+              assert offset==len(data)
+              assert len(zlib.decompress(compressed))==16*(1+16*4)
+              print('Verified packaged Lich Key model and PNG')
+          PY
       - uses: actions/upload-artifact@v4
         with:
-          name: doors-dimension-0.4.0
-          path: build/libs/doors-dimension-neoforge-1.21.1-0.4.0.jar
+          name: doors-dimension-0.4.1
+          path: build/libs/doors-dimension-neoforge-1.21.1-0.4.1.jar
           if-no-files-found: error
       - name: Publish experimental release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=v0.4.0
-          jar=build/libs/doors-dimension-neoforge-1.21.1-0.4.0.jar
+          tag=v0.4.1
+          jar=build/libs/doors-dimension-neoforge-1.21.1-0.4.1.jar
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "$jar" --clobber
           else
-            gh release create "$tag" "$jar" --target "$GITHUB_SHA" --prerelease --title "Doors Dimension 0.4.0 (experimental)" --notes "Minecraft 1.21.1 / NeoForge 21.1.209. Requires Dynamic Dimensions AR Edition 0.9.1 and Bad Packets 0.8.2. Lich Key: netherite-and-beacon emergency escape item, one-use temporary portals and persisted door bindings. Compilation is not in-game testing. Back up existing saves."
+            gh release create "$tag" "$jar" --target "$GITHUB_SHA" --prerelease --title "Doors Dimension 0.4.1 (experimental)" --notes "Minecraft 1.21.1 / NeoForge 21.1.209. Requires Dynamic Dimensions AR Edition 0.9.1 and Bad Packets 0.8.2. Lich Key reuse fixes, single-use linked doors, physical destination doors and netherite skull sprite. Compilation is not in-game testing. Back up existing saves."
           fi

@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "doorsdimension:item/lich_key"
+    "layer0": "doorsdimension:item/lich_key_netherite"
   }
 }

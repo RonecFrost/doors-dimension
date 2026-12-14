@@ -211,6 +211,7 @@ public final class DoorsEvents {
         PortalLogic.cleanupAnchors(l.getServer());
         if(!Realms.anchored(link.realm)){msg(p,"This dimension has no active anchor.");return;}
         if(Realms.open.remove(endpoint.key())!=null){setOpen(l,endpoint.pos(),false);PortalLogic.syncNearby(l,endpoint.pos());return;}
+        DoorsEvents.cooldown.remove(p.getUUID());
         Realms.open.put(endpoint.key(),l.getGameTime()+200);setOpen(l,endpoint.pos(),true);PortalLogic.syncNearby(l,endpoint.pos());
     }
     static void setOpen(ServerLevel l,BlockPos p,boolean open){

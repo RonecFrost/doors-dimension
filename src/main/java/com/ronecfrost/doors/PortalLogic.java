@@ -14,6 +14,16 @@ import java.util.*;
 
 final class PortalLogic {
     private static final int RANGE=96;
+    // Use one clock for all dimensions, including dynamically loaded worlds.
+    static long clock(MinecraftServer server){return server.overworld().getGameTime();}
+    static void arrive(ServerLevel dest,Realms.End endpoint){
+        if(DoorsEvents.door(dest,endpoint.pos())){
+            // Arrival opens the physical door only, never the return gateway.
+            Realms.open.remove(endpoint.key());
+            DoorsEvents.setOpen(dest,endpoint.pos(),true);
+        }
+        syncNearby(dest,endpoint.pos());
+    }
     private record Nearby(Realms.Link link,Realms.End endpoint,Direction facing){}
     private static boolean near(ServerPlayer p,Realms.End e,int range){
         return e.world().equals(p.serverLevel().dimension().location().toString())&&p.distanceToSqr(Vec3.atCenterOf(e.pos()))<=range*(double)range;
@@ -167,8 +177,12 @@ final class PortalLogic {
     static void tick(ServerPlayer p){
         ServerLevel l=p.serverLevel();long now=l.getGameTime();
         if(p.tickCount%5==0)sync(p);
-        if(DoorsEvents.cooldown.getOrDefault(p.getUUID(),0L)>now)return;
+        // A new key portal is an intentional action; old arrival cooldowns must
+        // never prevent its use. It is consumed atomically when entered.
         if(LichKeyLogic.enter(p))return;
+        long global=clock(l.getServer());
+        if(DoorsEvents.cooldown.getOrDefault(p.getUUID(),0L)>global)return;
+        DoorsEvents.cooldown.remove(p.getUUID());
         for(Nearby n:nearby(p,3)){
             var a=n.endpoint;BlockPos pos=a.pos();
             double dx=Math.abs(p.getX()-pos.getX()-0.5),dz=Math.abs(p.getZ()-pos.getZ()-0.5);
@@ -176,14 +190,25 @@ final class PortalLogic {
             if((x?dx:dz)>0.28||(x?dz:dx)>0.5||p.getY()<pos.getY()-0.1||p.getY()>pos.getY()+1.9)continue;
             var link=n.link;var b=link.ends.get(0).equals(a)?link.ends.get(1):link.ends.get(0);
             ServerLevel dest=b.level(l.getServer());
-            if(dest==null){DoorsEvents.msg(p,"Destination is not loaded.");DoorsEvents.cooldown.put(p.getUUID(),now+20);return;}
+            if(dest==null){DoorsEvents.msg(p,"Destination is not loaded.");DoorsEvents.cooldown.put(p.getUUID(),global+20);return;}
             dest.getChunkAt(b.pos());Direction face=facing(dest,link,b);
             if(face==null){if(!link.ritual)cleanupDoors(l.getServer());DoorsEvents.msg(p,"Destination door is missing.");return;}
             BlockPos landing=b.pos().relative(face);
             if(!clear(dest,landing))landing=b.pos().relative(face.getOpposite());
-            if(!clear(dest,landing)){DoorsEvents.msg(p,"Destination is obstructed.");DoorsEvents.cooldown.put(p.getUUID(),now+20);return;}
-            DoorsEvents.cooldown.put(p.getUUID(),dest.getGameTime()+40);
+            if(!clear(dest,landing)){DoorsEvents.msg(p,"Destination is obstructed.");DoorsEvents.cooldown.put(p.getUUID(),global+20);return;}
+            if(!link.ritual){
+                // Consume the source gateway before moving the player; nobody
+                // else may follow without explicitly opening a fresh gateway.
+                Realms.open.remove(a.key());
+                DoorsEvents.setOpen(l,a.pos(),false);
+                syncNearby(l,a.pos());
+            }
+            arrive(dest,b);
+            // Only permanent anchor planes need a bounce guard after arrival;
+            // an ordinary newly opened portal may be used immediately.
+            if(link.ritual)DoorsEvents.cooldown.put(p.getUUID(),global+40);
             p.teleportTo(dest,landing.getX()+0.5,landing.getY(),landing.getZ()+0.5,p.getYRot(),p.getXRot());
+            sync(p);
             return;
         }
     }
