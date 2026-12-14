@@ -69,10 +69,13 @@ public final class Realms {
             return (ServerLevel)api.getMethod("loadDynamicDimension",ResourceLocation.class,ChunkGenerator.class,DimensionType.class).invoke(registry,id(r.id),generator,type);
         }catch(Exception e){opening.remove(r.id);throw new IllegalStateException("Dynamic Dimensions could not load realm "+r.name,e);}
     }
+    // A realm is accessible while at least one established, intact anchor remains.
+    // Unloaded anchor chunks retain their last known valid state without force-loading.
+    static boolean anchored(String realm){return state.anchors.values().stream().anyMatch(a->realm.equals(a.realm));}
     static Link linkAt(End e){return state.links.values().stream().filter(l->l.ends.contains(e)).findFirst().orElse(null);}
     static void remove(End e){
         var it=state.links.entrySet().iterator(); boolean changed=false;
-        while(it.hasNext()){var entry=it.next();var l=entry.getValue();if(l.ends.remove(e)){changed=true;open.remove(e.key());if(l.ends.isEmpty())it.remove();}}
+        while(it.hasNext()){var entry=it.next();var l=entry.getValue();if(l.ends.remove(e)){changed=true;open.remove(e.key());for(End remaining:l.ends)open.remove(remaining.key());if(l.ends.isEmpty())it.remove();}}
         if(changed)save();
     }
 }

@@ -42,7 +42,7 @@ final class PortalLogic {
     private static List<Nearby> nearby(ServerPlayer p,int range){
         ServerLevel l=p.serverLevel();List<Nearby> result=new ArrayList<>();
         for(var link:Realms.state.links.values()){
-            if(link.ends.size()!=2)continue;
+            if(link.ends.size()!=2||!Realms.anchored(link.realm))continue;
             for(var endpoint:link.ends){
                 if(!near(p,endpoint,range))continue;
                 if(!link.ritual&&!Realms.open.containsKey(endpoint.key()))continue;
@@ -75,7 +75,7 @@ final class PortalLogic {
             var entry=anchors.next();
             Realms.End beacon=Realms.End.fromKey(entry.getKey());
             ServerLevel level=beacon.level(server);
-            if(level!=null&&level.hasChunkAt(beacon.pos())&&!level.getBlockState(beacon.pos()).is(Blocks.BEACON)){
+            if(level!=null&&DoorsEvents.brokenRitual(level,beacon.pos())){
                 anchors.remove();
                 changed=true;
             }else if(entry.getValue().link!=null&&!entry.getValue().link.isEmpty()){
@@ -103,12 +103,47 @@ final class PortalLogic {
             }
             links.remove();changed=true;
         }
-        if(changed){
-            Realms.save();
+        // Losing the last anchor closes every currently open coded door in the realm.
+        // Keep the link records so restoring an anchor restores access.
+        for(var link:Realms.state.links.values()){
+            if(link.ritual||Realms.anchored(link.realm))continue;
+            for(var endpoint:link.ends)close(server,endpoint,affected);
+        }
+        if(changed)Realms.save();
+        if(changed||!affected.isEmpty()){
             for(var endpoint:affected){
                 ServerLevel level=endpoint.level(server);
                 if(level!=null)syncNearby(level,endpoint.pos());
             }
+        }
+    }
+    private static void close(MinecraftServer server,Realms.End endpoint,List<Realms.End> affected){
+        if(Realms.open.remove(endpoint.key())!=null){
+            ServerLevel l=endpoint.level(server);
+            if(l!=null&&l.hasChunkAt(endpoint.pos())&&DoorsEvents.door(l,endpoint.pos()))DoorsEvents.setOpen(l,endpoint.pos(),false);
+            affected.add(endpoint);
+        }
+    }
+    static void cleanupDoors(MinecraftServer server){
+        List<Realms.End> affected=new ArrayList<>();
+        boolean changed=false;
+        var links=Realms.state.links.entrySet().iterator();
+        while(links.hasNext()){
+            var link=links.next().getValue();if(link.ritual)continue;
+            var ends=link.ends.iterator();boolean removed=false;
+            while(ends.hasNext()){
+                var endpoint=ends.next();ServerLevel l=endpoint.level(server);
+                if(l==null||!l.hasChunkAt(endpoint.pos())||DoorsEvents.door(l,endpoint.pos()))continue;
+                ends.remove();close(server,endpoint,affected);affected.add(endpoint);removed=true;changed=true;
+            }
+            if(removed){
+                for(var endpoint:link.ends){close(server,endpoint,affected);affected.add(endpoint);}
+            }
+            if(link.ends.isEmpty()){links.remove();changed=true;}
+        }
+        if(changed){
+            Realms.save();
+            for(var endpoint:affected){ServerLevel l=endpoint.level(server);if(l!=null)syncNearby(l,endpoint.pos());}
         }
     }
     static void expire(MinecraftServer server){
@@ -141,7 +176,7 @@ final class PortalLogic {
             ServerLevel dest=b.level(l.getServer());
             if(dest==null){DoorsEvents.msg(p,"Destination is not loaded.");DoorsEvents.cooldown.put(p.getUUID(),now+20);return;}
             dest.getChunkAt(b.pos());Direction face=facing(dest,link,b);
-            if(face==null){if(!link.ritual)Realms.remove(b);DoorsEvents.msg(p,"Destination door is missing.");return;}
+            if(face==null){if(!link.ritual)cleanupDoors(l.getServer());DoorsEvents.msg(p,"Destination door is missing.");return;}
             BlockPos landing=b.pos().relative(face);
             if(!clear(dest,landing))landing=b.pos().relative(face.getOpposite());
             if(!clear(dest,landing)){DoorsEvents.msg(p,"Destination is obstructed.");DoorsEvents.cooldown.put(p.getUUID(),now+20);return;}

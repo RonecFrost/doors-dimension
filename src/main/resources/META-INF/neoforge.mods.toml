@@ -3,7 +3,7 @@ loaderVersion="[4,)"
 license="All Rights Reserved"
 [[mods]]
 modId="doorsdimension"
-version="0.2.2"
+version="0.3.0"
 displayName="Doors Dimension"
 description='''Named pocket realms connected through ordinary doors.'''
 [[dependencies.doorsdimension]]

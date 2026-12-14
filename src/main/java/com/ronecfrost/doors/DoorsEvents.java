@@ -36,11 +36,21 @@ public final class DoorsEvents {
         for(long o:RITUAL){BlockPos q=BlockPos.of(o);if(!l.getBlockState(p.offset(q)).is(DoorsMod.DUST.get()))return false;}
         return true;
     }
+    // Validate only loaded positions; do not generate neighboring chunks just to check a ritual.
+    static boolean brokenRitual(ServerLevel l,BlockPos p){
+        if(l.hasChunkAt(p)&&!l.getBlockState(p).is(Blocks.BEACON))return true;
+        for(long o:RITUAL){BlockPos q=p.offset(BlockPos.of(o));if(l.hasChunkAt(q)&&!l.getBlockState(q).is(DoorsMod.DUST.get()))return true;}
+        return false;
+    }
     static void msg(ServerPlayer p,String s){p.displayClientMessage(Component.literal(s),true);}
     static CompoundTag note(ItemStack stack){return stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();}
     static void write(ItemStack stack,CompoundTag tag){stack.set(DataComponents.CUSTOM_DATA,CustomData.of(tag));}
     static BlockPos lower(Level l,BlockPos p){BlockState s=l.getBlockState(p);return s.getBlock() instanceof DoorBlock&&s.getValue(DoorBlock.HALF)==DoubleBlockHalf.UPPER?p.below():p;}
-    static boolean door(Level l,BlockPos p){return l.getBlockState(p).getBlock() instanceof DoorBlock&&l.getBlockState(p.above()).getBlock()==l.getBlockState(p).getBlock();}
+    static boolean door(Level l,BlockPos p){
+        BlockState lo=l.getBlockState(p),hi=l.getBlockState(p.above());
+        return lo.getBlock() instanceof DoorBlock&&hi.getBlock()==lo.getBlock()
+            &&lo.getValue(DoorBlock.HALF)==DoubleBlockHalf.LOWER&&hi.getValue(DoorBlock.HALF)==DoubleBlockHalf.UPPER;
+    }
     static void cancel(PlayerInteractEvent.RightClickBlock e){e.setCanceled(true);e.setCancellationResult(InteractionResult.SUCCESS);}
     @SubscribeEvent public static void started(ServerStartedEvent e){pending.clear();cooldown.clear();Realms.read(e.getServer());}
     @SubscribeEvent public static void stopping(ServerStoppingEvent e){Realms.save();pending.clear();cooldown.clear();}
@@ -56,7 +66,25 @@ public final class DoorsEvents {
         if(!beacon&&!(linking&&l.getBlockState(pos).getBlock() instanceof DoorBlock))return;
         cancel(e);if(!(e.getEntity() instanceof ServerPlayer p)||!(l instanceof ServerLevel level))return;
         if(beacon){
+            PortalLogic.cleanupAnchors(level.getServer());
             var endpoint=Realms.End.at(l,pos);var anchor=Realms.state.anchors.get(endpoint.key());
+            if(Realms.isRealm(l)){
+                if(!level.mayInteract(p,pos)){msg(p,"You cannot modify this anchor.");return;}
+                String realm=Realms.realmId(l);
+                var r=Realms.find(realm);
+                if(r==null){msg(p,"Unknown realm.");return;}
+                if(anchor==null){
+                    Realms.state.anchors.put(endpoint.key(),new Realms.Anchor(realm,""));
+                    Realms.save();anchor=Realms.state.anchors.get(endpoint.key());
+                    msg(p,"Internal anchor established: "+r.name);
+                    PortalLogic.sync(p);
+                }else if(!anchor.realm.equals(realm)||!anchor.link.isEmpty()){
+                    msg(p,"Legacy external anchor: dismantle and rebuild this ritual to bind it internally.");return;
+                }else if(!linking){msg(p,"Internal anchor active: "+r.name);return;}
+                // An internal ritual never opens a naming UI and never creates a portal.
+                if(linking){CompoundTag t=note(stack);t.putString("realm",realm);write(stack,t);msg(p,"Node attuned to "+r.name);}
+                return;
+            }
             if(linking){
                 if(anchor==null){msg(p,"Establish the anchor first.");return;}
                 CompoundTag t=note(stack);t.putString("realm",anchor.realm);write(stack,t);
@@ -89,6 +117,8 @@ public final class DoorsEvents {
         try{establish(p,l,at,text);}catch(Exception ex){com.mojang.logging.LogUtils.getLogger().error("Could not establish Doors Dimension",ex);msg(p,"Anchor failed: check the server log.");}
     }
     static void establish(ServerPlayer p,ServerLevel l,BlockPos at,String name){
+        if(Realms.isRealm(l)){msg(p,"Internal anchors bind automatically to their own realm.");return;}
+        PortalLogic.cleanupAnchors(l.getServer());
         var location=Realms.End.at(l,at);var existing=Realms.state.anchors.get(location.key());
         var r=Realms.state.realms.get(name);
         if(existing!=null){msg(p,"This beacon is already anchored. Break it to rebind.");return;}
@@ -135,6 +165,8 @@ public final class DoorsEvents {
     static void apply(ServerPlayer p,ServerLevel l,BlockPos pos,ItemStack stack){
         CompoundTag t=note(stack);String realm=t.getString("realm"),code=t.getString("code");
         if(Realms.find(realm)==null||code.isBlank()){msg(p,"Attune and inscribe this node first.");return;}
+        PortalLogic.cleanupAnchors(l.getServer());
+        if(!Realms.anchored(realm)){msg(p,"This dimension has no active anchor.");return;}
         if(!door(l,pos))return;
         var endpoint=Realms.End.at(l,pos);var old=Realms.linkAt(endpoint);
         if(old!=null){
@@ -156,6 +188,8 @@ public final class DoorsEvents {
         e.setCanceled(true);
         if(e.getAction()!=PlayerInteractEvent.LeftClickBlock.Action.START)return;
         if(link.ritual)return;
+        PortalLogic.cleanupAnchors(l.getServer());
+        if(!Realms.anchored(link.realm)){msg(p,"This dimension has no active anchor.");return;}
         if(Realms.open.remove(endpoint.key())!=null){setOpen(l,endpoint.pos(),false);PortalLogic.syncNearby(l,endpoint.pos());return;}
         Realms.open.put(endpoint.key(),l.getGameTime()+200);setOpen(l,endpoint.pos(),true);PortalLogic.syncNearby(l,endpoint.pos());
     }
@@ -167,6 +201,7 @@ public final class DoorsEvents {
     }
     @SubscribeEvent public static void serverTick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post e){
         PortalLogic.cleanupAnchors(e.getServer());
+        PortalLogic.cleanupDoors(e.getServer());
         PortalLogic.expire(e.getServer());
     }
     @SubscribeEvent public static void broken(BlockEvent.BreakEvent e){
@@ -175,7 +210,8 @@ public final class DoorsEvents {
         if(e.getState().getBlock() instanceof DoorBlock){
             var endpoint=Realms.End.at(l,lower(l,p));var link=Realms.linkAt(endpoint);
             if(link!=null&&link.ritual){e.setCanceled(true);return;}
-            Realms.remove(endpoint);
+            // Ordinary links are checked after the actual break (including commands,
+            // explosions and support removal), so canceled breaks preserve their links.
         }
         // Beacon removal is checked against the actual block after the break, including explosions and commands.
         // Do not mutate the anchor here: BreakEvent may still be canceled by another mod.

@@ -34,3 +34,10 @@ No in-game tests yet. Magical openings currently use the ordinary open-door appe
 - New custom 16x16 glowstone-style golden dust inventory sprite with scattered red flecks; placed dust is unchanged.
 
 Use 0.2.2 or newer rather than the intermediate 0.2.1 build, which had an anchor-key parsing defect.
+
+## 0.3.0 anchor rules and regeneration
+- Breaking a beacon or removing any required dust position invalidates that anchor and removes its two permanent portals. Cosmetic connections still do not affect validity.
+- At least one active ritual must anchor a realm for any of its coded doors to work. Losing all anchors closes active portals and disables new links; saved worlds and ordinary link records are preserved, and restoring an anchor restores access. If trapped, another player can restore a named external anchor, or a player with materials can build an internal anchor.
+- Right-click a completed ritual inside a Doors Dimension to bind it automatically to that exact realm, without a name prompt or permanent portal. It can attune notes normally. Other valid anchors keep a realm active.
+- Destroying either half of a coded door clears its endpoint and closes the paired portal. The surviving endpoint can be reused with the same code. Actual loaded block states are checked, including explosion and support removal; unloaded endpoints are checked once loaded.
+- Voidstone uses vanilla scheduled block ticks on exposed horizontal faces, with a 300-tick (~15 seconds at 20 TPS) interval per propagation step. Existing gaps may initially wait for vanilla random ticks to discover them. It never fills diagonally, vertically, outside the original ten layers, or through placed blocks. No forced chunk loading or entire terrain scans.
