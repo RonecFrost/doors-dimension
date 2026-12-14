@@ -1,0 +1,106 @@
+package com.ronecfrost.doors;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
+import java.util.*;
+
+final class PortalLogic {
+    private static final int RANGE=96;
+    private record Nearby(Realms.Link link,Realms.End endpoint,Direction facing){}
+    private static boolean near(ServerPlayer p,Realms.End e,int range){
+        return e.world().equals(p.serverLevel().dimension().location().toString())&&p.distanceToSqr(Vec3.atCenterOf(e.pos()))<=range*(double)range;
+    }
+    // The 0.1.0 anchors were actual oak doors. Convert only known ritual endpoints,
+    // and never touch ordinary coded doors or other blocks in the player's build.
+    private static Direction facing(ServerLevel level,Realms.Link link,Realms.End e){
+        BlockPos pos=e.pos();
+        if(!level.hasChunkAt(pos))return null;
+        BlockState state=level.getBlockState(pos);
+        if(!link.ritual){
+            if(!DoorsEvents.door(level,pos))return null;
+            return state.getValue(DoorBlock.FACING);
+        }
+        if(link.facings==null)link.facings=new HashMap<>();
+        String stored=link.facings.get(e.key());
+        if(stored!=null){Direction d=Direction.byName(stored);return d==null?Direction.NORTH:d;}
+        Direction d=state.getBlock() instanceof DoorBlock?state.getValue(DoorBlock.FACING):Direction.NORTH;
+        if(state.is(Blocks.OAK_DOOR)&&DoorsEvents.door(level,pos)){
+            level.setBlock(pos.above(),Blocks.AIR.defaultBlockState(),2);
+            level.setBlock(pos,Blocks.AIR.defaultBlockState(),3);
+        }
+        link.facings.put(e.key(),d.getName());Realms.save();
+        return d;
+    }
+    private static List<Nearby> nearby(ServerPlayer p,int range){
+        ServerLevel l=p.serverLevel();List<Nearby> result=new ArrayList<>();
+        for(var link:Realms.state.links.values()){
+            if(link.ends.size()!=2)continue;
+            for(var endpoint:link.ends){
+                if(!near(p,endpoint,range))continue;
+                if(!link.ritual&&!Realms.open.containsKey(endpoint.key()))continue;
+                Direction d=facing(l,link,endpoint);if(d==null)continue;
+                if(!link.ritual&&!l.getBlockState(endpoint.pos()).getValue(DoorBlock.OPEN))continue;
+                result.add(new Nearby(link,endpoint,d));
+            }
+        }
+        return result;
+    }
+    static void sync(ServerPlayer p){
+        var planes=nearby(p,RANGE).stream().sorted(Comparator.comparingDouble(n->p.distanceToSqr(Vec3.atCenterOf(n.endpoint.pos())))).limit(512)
+            .map(n->new DoorsNetwork.Plane(n.endpoint.pos(),n.facing.getAxis()==Direction.Axis.X)).toList();
+        PacketDistributor.sendToPlayer(p,new DoorsNetwork.Portals(p.serverLevel().dimension().location().toString(),planes));
+    }
+    static void syncNearby(ServerLevel l,BlockPos pos){
+        for(ServerPlayer p:l.players())if(p.distanceToSqr(Vec3.atCenterOf(pos))<=RANGE*(double)RANGE)sync(p);
+    }
+    static void expire(MinecraftServer server){
+        // Close temporary portals even if all players have walked away.
+        for(var link:Realms.state.links.values()){
+            if(link.ritual)continue;
+            for(var e:link.ends){
+                Long until=Realms.open.get(e.key());if(until==null)continue;
+                ServerLevel l=e.level(server);if(l==null)continue;
+                if(l.getGameTime()<until){
+                    if(!l.hasChunkAt(e.pos()))continue;
+                    if(DoorsEvents.door(l,e.pos())&&l.getBlockState(e.pos()).getValue(DoorBlock.OPEN))continue;
+                }
+                Realms.open.remove(e.key());
+                if(l.hasChunkAt(e.pos())&&DoorsEvents.door(l,e.pos()))DoorsEvents.setOpen(l,e.pos(),false);
+                syncNearby(l,e.pos());
+            }
+        }
+    }
+    static void tick(ServerPlayer p){
+        ServerLevel l=p.serverLevel();long now=l.getGameTime();
+        if(p.tickCount%5==0)sync(p);
+        if(DoorsEvents.cooldown.getOrDefault(p.getUUID(),0L)>now)return;
+        for(Nearby n:nearby(p,3)){
+            var a=n.endpoint;BlockPos pos=a.pos();
+            double dx=Math.abs(p.getX()-pos.getX()-0.5),dz=Math.abs(p.getZ()-pos.getZ()-0.5);
+            boolean x=n.facing.getAxis()==Direction.Axis.X;
+            if((x?dx:dz)>0.28||(x?dz:dx)>0.5||p.getY()<pos.getY()-0.1||p.getY()>pos.getY()+1.9)continue;
+            var link=n.link;var b=link.ends.get(0).equals(a)?link.ends.get(1):link.ends.get(0);
+            ServerLevel dest=b.level(l.getServer());
+            if(dest==null){DoorsEvents.msg(p,"Destination is not loaded.");DoorsEvents.cooldown.put(p.getUUID(),now+20);return;}
+            dest.getChunkAt(b.pos());Direction face=facing(dest,link,b);
+            if(face==null){if(!link.ritual)Realms.remove(b);DoorsEvents.msg(p,"Destination door is missing.");return;}
+            BlockPos landing=b.pos().relative(face);
+            if(!clear(dest,landing))landing=b.pos().relative(face.getOpposite());
+            if(!clear(dest,landing)){DoorsEvents.msg(p,"Destination is obstructed.");DoorsEvents.cooldown.put(p.getUUID(),now+20);return;}
+            DoorsEvents.cooldown.put(p.getUUID(),dest.getGameTime()+40);
+            p.teleportTo(dest,landing.getX()+0.5,landing.getY(),landing.getZ()+0.5,p.getYRot(),p.getXRot());
+            return;
+        }
+    }
+    private static boolean clear(ServerLevel l,BlockPos p){
+        return l.getBlockState(p).getCollisionShape(l,p).isEmpty()&&l.getBlockState(p.above()).getCollisionShape(l,p.above()).isEmpty();
+    }
+}

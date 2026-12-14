@@ -46,6 +46,12 @@ public final class DoorsEvents {
     @SubscribeEvent public static void stopping(ServerStoppingEvent e){Realms.save();pending.clear();cooldown.clear();}
     @SubscribeEvent public static void use(PlayerInteractEvent.RightClickBlock e){
         Level l=e.getLevel();BlockPos pos=e.getPos();ItemStack stack=e.getItemStack();
+        if(l.getBlockState(pos).getBlock() instanceof DustBlock && stack.isEmpty()){
+            cancel(e);
+            if(l instanceof ServerLevel sl && e.getEntity() instanceof ServerPlayer player && sl.mayInteract(player,pos))
+                DustBlock.edit(sl,pos,e.getHitVec().getLocation(),player.isShiftKeyDown());
+            return;
+        }
         boolean beacon=ritual(l,pos);boolean linking=stack.is(DoorsMod.NOTE.get());
         if(!beacon&&!(linking&&l.getBlockState(pos).getBlock() instanceof DoorBlock))return;
         cancel(e);if(!(e.getEntity() instanceof ServerPlayer p)||!(l instanceof ServerLevel level))return;
@@ -114,10 +120,11 @@ public final class DoorsEvents {
         if(free==null){msg(p,"No free hub entrance at the destination.");return;}
         if(!source.getBlockState(a).isAir()||!source.getBlockState(a.above()).isAir()||!ritual(source,beacon))return;
         Direction facing=p.getDirection().getOpposite();
-        putDoor(source,a,facing);putDoor(target,free,facing.getOpposite());
         String key="anchor:"+UUID.randomUUID();
         var link=new Realms.Link(realm,key,true);link.ends.add(Realms.End.at(source,a));link.ends.add(Realms.End.at(target,free));
+        link.facings.put(link.ends.get(0).key(),facing.getName());link.facings.put(link.ends.get(1).key(),facing.getOpposite().getName());
         Realms.state.links.put(key,link);Realms.state.anchors.put(Realms.End.at(source,beacon).key(),new Realms.Anchor(realm,key));Realms.save();
+        PortalLogic.sync(p);
         msg(p,"Anchor established: "+name+" (hub "+free.getX()+", "+free.getZ()+")");
     }
     static void putDoor(ServerLevel l,BlockPos p,Direction facing){
@@ -148,41 +155,27 @@ public final class DoorsEvents {
         if(link==null||link.ends.size()!=2)return;
         e.setCanceled(true);
         if(e.getAction()!=PlayerInteractEvent.LeftClickBlock.Action.START)return;
-        if(Realms.open.remove(endpoint.key())!=null){setOpen(l,endpoint.pos(),false);return;}
-        Realms.open.put(endpoint.key(),l.getGameTime()+200);setOpen(l,endpoint.pos(),true);
+        if(link.ritual)return;
+        if(Realms.open.remove(endpoint.key())!=null){setOpen(l,endpoint.pos(),false);PortalLogic.syncNearby(l,endpoint.pos());return;}
+        Realms.open.put(endpoint.key(),l.getGameTime()+200);setOpen(l,endpoint.pos(),true);PortalLogic.syncNearby(l,endpoint.pos());
     }
     static void setOpen(ServerLevel l,BlockPos p,boolean open){
         for(BlockPos q:List.of(p,p.above())){BlockState s=l.getBlockState(q);if(s.getBlock() instanceof DoorBlock)l.setBlock(q,s.setValue(DoorBlock.OPEN,open),3);}
     }
     @SubscribeEvent public static void tick(PlayerTickEvent.Post e){
-        if(!(e.getEntity() instanceof ServerPlayer p)||!p.isAlive())return;
-        ServerLevel l=p.serverLevel();long now=l.getGameTime();
-        if(cooldown.getOrDefault(p.getUUID(),0L)>now)return;
-        BlockPos center=p.blockPosition();
-        for(int dx=-1;dx<=1;dx++)for(int dy=-1;dy<=0;dy++)for(int dz=-1;dz<=1;dz++){
-            BlockPos pos=center.offset(dx,dy,dz);
-            if(!door(l,pos)||l.getBlockState(pos).getValue(DoorBlock.HALF)!=DoubleBlockHalf.LOWER)continue;
-            var a=Realms.End.at(l,pos);Long until=Realms.open.get(a.key());if(until==null)continue;
-            if(until<now){Realms.open.remove(a.key());setOpen(l,pos,false);continue;}
-            if(Math.abs(p.getX()-(pos.getX()+0.5))>0.49||Math.abs(p.getZ()-(pos.getZ()+0.5))>0.49)continue;
-            if(p.getY()<pos.getY()-0.1||p.getY()>pos.getY()+1.9)continue;
-            var link=Realms.linkAt(a);if(link==null||link.ends.size()!=2)continue;
-            var b=link.ends.get(0).equals(a)?link.ends.get(1):link.ends.get(0);
-            ServerLevel dest=b.level(l.getServer());
-            if(dest==null){msg(p,"Destination is not loaded.");cooldown.put(p.getUUID(),now+20);return;}
-            dest.getChunkAt(b.pos());
-            if(!door(dest,b.pos())){Realms.remove(b);msg(p,"Destination door is missing.");return;}
-            Direction face=dest.getBlockState(b.pos()).getValue(DoorBlock.FACING);
-            BlockPos landing=b.pos().relative(face);if(!dest.getBlockState(landing).getCollisionShape(dest,landing).isEmpty()||!dest.getBlockState(landing.above()).getCollisionShape(dest,landing.above()).isEmpty())landing=b.pos().relative(face.getOpposite());
-            if(!dest.getBlockState(landing).getCollisionShape(dest,landing).isEmpty()||!dest.getBlockState(landing.above()).getCollisionShape(dest,landing.above()).isEmpty()){msg(p,"Destination is obstructed.");cooldown.put(p.getUUID(),now+20);return;}
-            cooldown.put(p.getUUID(),dest.getGameTime()+40);p.teleportTo(dest,landing.getX()+0.5,landing.getY(),landing.getZ()+0.5,p.getYRot(),p.getXRot());
-            return;
-        }
+        if(e.getEntity() instanceof ServerPlayer p && p.isAlive())PortalLogic.tick(p);
+    }
+    @SubscribeEvent public static void serverTick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post e){
+        PortalLogic.expire(e.getServer());
     }
     @SubscribeEvent public static void broken(BlockEvent.BreakEvent e){
         if(!(e.getLevel() instanceof ServerLevel l))return;
         BlockPos p=e.getPos();
-        if(e.getState().getBlock() instanceof DoorBlock)Realms.remove(Realms.End.at(l,lower(l,p)));
+        if(e.getState().getBlock() instanceof DoorBlock){
+            var endpoint=Realms.End.at(l,lower(l,p));var link=Realms.linkAt(endpoint);
+            if(link!=null&&link.ritual){e.setCanceled(true);return;}
+            Realms.remove(endpoint);
+        }
         if(e.getState().is(Blocks.BEACON)){var a=Realms.state.anchors.remove(Realms.End.at(l,p).key());if(a!=null){Realms.save();}}
     }
 }

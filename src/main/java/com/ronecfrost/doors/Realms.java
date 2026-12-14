@@ -30,7 +30,7 @@ public final class Realms {
         ServerLevel level(MinecraftServer s){return s.getLevel(ResourceKey.create(Registries.DIMENSION,ResourceLocation.parse(world)));}
     }
     static class Anchor { String realm; String link; Anchor(String r,String l){realm=r;link=l;} }
-    static class Link { String realm,code; boolean ritual; List<End> ends=new ArrayList<>(); Link(String r,String c,boolean ritual){realm=r;code=c;this.ritual=ritual;} }
+    static class Link { String realm,code; boolean ritual; Map<String,String> facings=new HashMap<>(); List<End> ends=new ArrayList<>(); Link(String r,String c,boolean ritual){realm=r;code=c;this.ritual=ritual;} }
     static State state=new State();
     static Path file;
     static final Set<String> opening=new HashSet<>();

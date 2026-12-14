@@ -21,3 +21,10 @@ Craft dust using four gold nuggets around redstone (8 output). Craft a linking n
 
 ## Prototype caveats
 No in-game tests yet. Magical openings currently use the ordinary open-door appearance, rather than a black portal surface. Player traversal only. Name is the recovery credential; don't share private names. Dust and note temporarily reuse vanilla textures. Voidstone regenerates via random ticks within its 10 original layers. Runtime world restoration, lighting mixins, portal collision and dedicated-server behavior must be verified before using an important save. First anchor defines coordinate origin; external hubs use 20x X/Z offsets, and may move a few blocks to avoid overwriting builds. Independent realms use normal world bounds. No permanent forced chunk loading.
+
+## 0.2.0 visuals
+- Shift-punch a normal linked door to show a two-sided vertical End Gateway plane. Existing door controls and registry data remain unchanged.
+- Ritual entrances are permanently active, nonphysical 1x2 planes centered in the block. Existing complete ritual links convert their old oak doors when approached, preserving saved destinations.
+- Empty-hand right-click a dust tile toward an edge or corner to toggle that connection. Click its center to clear all arms (or turn them all on if empty). Shift-right-click to restore automatic connections. Ritual validation still checks dust positions only. Models use gold on every face and sit slightly above the floor.
+- Runtime dependency updated to Dynamic Dimensions AR Edition 0.9.1+75e1622e-dirty (CurseForge file 7707789).
+- Back up old saves before migration; missing endpoints from previously destroyed anchor doors cannot be reconstructed automatically. Rendering compatibility with shader mods is not yet tested.

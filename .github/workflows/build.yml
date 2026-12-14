@@ -21,17 +21,17 @@ jobs:
         run: gradle build --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: doors-dimension-0.1.0
-          path: build/libs/doors-dimension-neoforge-1.21.1-0.1.0.jar
+          name: doors-dimension-0.2.0
+          path: build/libs/doors-dimension-neoforge-1.21.1-0.2.0.jar
           if-no-files-found: error
       - name: Publish experimental release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=v0.1.0
-          jar=build/libs/doors-dimension-neoforge-1.21.1-0.1.0.jar
+          tag=v0.2.0
+          jar=build/libs/doors-dimension-neoforge-1.21.1-0.2.0.jar
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "$jar" --clobber
           else
-            gh release create "$tag" "$jar" --target "$GITHUB_SHA" --prerelease --title "Doors Dimension 0.1.0 (experimental)" --notes "Minecraft 1.21.1 / NeoForge 21.1.209. Requires Dynamic Dimensions AR Edition 0.9.1 and Bad Packets 0.8.2. Compilation is not in-game testing. Use a disposable test world."
+            gh release create "$tag" "$jar" --target "$GITHUB_SHA" --prerelease --title "Doors Dimension 0.2.0 (experimental)" --notes "Minecraft 1.21.1 / NeoForge 21.1.209. Requires Dynamic Dimensions AR Edition 0.9.1 and Bad Packets 0.8.2. Vertical gateway portals, nonphysical anchor entrances, manual gold dust connections. Compilation is not in-game testing. Back up existing saves."
           fi
