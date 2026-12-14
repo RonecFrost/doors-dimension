@@ -44,3 +44,8 @@ Use 0.2.2 or newer rather than the intermediate 0.2.1 build, which had an anchor
 
 ## 0.3.1 manual runes
 Placed gold dust now starts as an isolated dot, never auto-connects and uses original flat transparent gold-colored redstone-style pixel textures, including eight directions. With an empty hand right-click the edge/corner of a tile to toggle an arm; a neighboring dust tile gets the reciprocal arm when present. Center click or shift-right-click clears the tile's arms. Existing saved connections stay as they were. Ritual still validates the 44 required dust positions, not cosmetic arms. Inventory sprite unchanged.
+
+## 0.3.2 node and ritual visuals
+- Blank linking nodes have a parchment, ink and feather sprite; writing any code adds ink scribbles. Attunement adds the normal enchantment glint whether written or blank. Inventory tooltips show code and realm name. Previously crafted notes refresh visual metadata when carried; existing custom names remain untouched.
+- Dust still starts as a dot. Placing the final dust or placing the beacon in an otherwise complete 44-dust ritual automatically draws the exact octagon, diamond and four spokes without unwanted diagonal branches. Shift-right-click the completed beacon with an empty hand to redraw existing rituals. Manual edits remain cosmetic.
+- Diagonal dust arms are two pixel lanes wider. Cardinal arms and inventory dust texture are unchanged. No added dependencies.

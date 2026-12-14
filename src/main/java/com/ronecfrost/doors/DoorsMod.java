@@ -17,7 +17,7 @@ public final class DoorsMod {
     public static final DeferredBlock<Block> VOIDSTONE = BLOCKS.register("voidstone", () -> new VoidstoneBlock(BlockBehaviour.Properties.of().strength(0.5f).sound(SoundType.STONE).randomTicks()));
     public static final DeferredBlock<DustBlock> DUST = BLOCKS.register("enriched_gold_dust", () -> new DustBlock(BlockBehaviour.Properties.of().strength(0).noCollission().noOcclusion().sound(SoundType.STONE)));
     public static final DeferredItem<BlockItem> DUST_ITEM = ITEMS.registerSimpleBlockItem("enriched_gold_dust", DUST);
-    public static final DeferredItem<Item> NOTE = ITEMS.registerSimpleItem("linking_node", new Item.Properties().stacksTo(1));
+    public static final DeferredItem<Item> NOTE = ITEMS.register("linking_node", () -> new LinkingNodeItem(new Item.Properties().stacksTo(1)));
     public DoorsMod(IEventBus bus) {
         BLOCKS.register(bus); ITEMS.register(bus);
         bus.addListener(DoorsNetwork::register);

@@ -24,17 +24,17 @@ jobs:
         run: gradle build --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: doors-dimension-0.3.1
-          path: build/libs/doors-dimension-neoforge-1.21.1-0.3.1.jar
+          name: doors-dimension-0.3.2
+          path: build/libs/doors-dimension-neoforge-1.21.1-0.3.2.jar
           if-no-files-found: error
       - name: Publish experimental release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=v0.3.1
-          jar=build/libs/doors-dimension-neoforge-1.21.1-0.3.1.jar
+          tag=v0.3.2
+          jar=build/libs/doors-dimension-neoforge-1.21.1-0.3.2.jar
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "$jar" --clobber
           else
-            gh release create "$tag" "$jar" --target "$GITHUB_SHA" --prerelease --title "Doors Dimension 0.3.1 (experimental)" --notes "Minecraft 1.21.1 / NeoForge 21.1.209. Requires Dynamic Dimensions AR Edition 0.9.1 and Bad Packets 0.8.2. Redstone-style gold dust textures and fully manual eight-direction line drawing. Compilation is not in-game testing. Back up existing saves."
+            gh release create "$tag" "$jar" --target "$GITHUB_SHA" --prerelease --title "Doors Dimension 0.3.2 (experimental)" --notes "Minecraft 1.21.1 / NeoForge 21.1.209. Requires Dynamic Dimensions AR Edition 0.9.1 and Bad Packets 0.8.2. Linking node sprites, attunement glint and tooltips, exact ritual auto-drawing and thicker diagonals. Compilation is not in-game testing. Back up existing saves."
           fi

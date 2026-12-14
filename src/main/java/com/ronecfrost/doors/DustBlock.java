@@ -43,6 +43,10 @@ public final class DustBlock extends Block {
         int i=Math.floorMod((int)Math.round(Math.atan2(x,-z)/(Math.PI/4)),8);
         draw(level,p,i,!s.getValue(CONNECTIONS[i]));
     }
+    @Override protected void onPlace(BlockState s,Level l,BlockPos p,BlockState old,boolean moved){
+        super.onPlace(s,l,p,old,moved);
+        if(l instanceof net.minecraft.server.level.ServerLevel sl&&!old.is(this))RitualDrawing.dustPlaced(sl,p);
+    }
     @Override protected BlockState updateShape(BlockState s, Direction d, BlockState other, LevelAccessor l, BlockPos p, BlockPos q) {
         if(d==Direction.DOWN&&!canSurvive(s,l,p))return Blocks.AIR.defaultBlockState();
         return s;

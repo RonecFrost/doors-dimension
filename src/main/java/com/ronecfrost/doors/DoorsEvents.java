@@ -44,7 +44,7 @@ public final class DoorsEvents {
     }
     static void msg(ServerPlayer p,String s){p.displayClientMessage(Component.literal(s),true);}
     static CompoundTag note(ItemStack stack){return stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag();}
-    static void write(ItemStack stack,CompoundTag tag){stack.set(DataComponents.CUSTOM_DATA,CustomData.of(tag));}
+    static void write(ItemStack stack,CompoundTag tag){stack.set(DataComponents.CUSTOM_DATA,CustomData.of(tag));LinkingNodeItem.refresh(stack,tag);}
     static BlockPos lower(Level l,BlockPos p){BlockState s=l.getBlockState(p);return s.getBlock() instanceof DoorBlock&&s.getValue(DoorBlock.HALF)==DoubleBlockHalf.UPPER?p.below():p;}
     static boolean door(Level l,BlockPos p){
         BlockState lo=l.getBlockState(p),hi=l.getBlockState(p.above());
@@ -66,6 +66,10 @@ public final class DoorsEvents {
         if(!beacon&&!(linking&&l.getBlockState(pos).getBlock() instanceof DoorBlock))return;
         cancel(e);if(!(e.getEntity() instanceof ServerPlayer p)||!(l instanceof ServerLevel level))return;
         if(beacon){
+            if(!level.mayInteract(p,pos)){msg(p,"You cannot modify this anchor.");return;}
+            if(!linking&&stack.isEmpty()&&p.isShiftKeyDown()){
+                RitualDrawing.draw(level,pos);msg(p,"Ritual lines restored.");return;
+            }
             PortalLogic.cleanupAnchors(level.getServer());
             var endpoint=Realms.End.at(l,pos);var anchor=Realms.state.anchors.get(endpoint.key());
             if(Realms.isRealm(l)){
@@ -110,7 +114,7 @@ public final class DoorsEvents {
         String text=raw.trim();if(text.isEmpty()||text.length()>64||text.codePoints().anyMatch(Character::isISOControl)){msg(p,"Invalid name or code.");return;}
         if(request.kind().equals("note")){
             ItemStack stack=p.getItemInHand(request.hand());if(!stack.is(DoorsMod.NOTE.get()))return;
-            CompoundTag t=note(stack);t.putString("code",text);write(stack,t);stack.set(DataComponents.CUSTOM_NAME,Component.literal("Linking Node: "+text));msg(p,"Node inscribed.");return;
+            CompoundTag t=note(stack);t.putString("code",text);write(stack,t);msg(p,"Node inscribed.");return;
         }
         var endpoint=request.anchor();ServerLevel l=p.serverLevel();BlockPos at=endpoint.pos();
         if(!endpoint.world().equals(l.dimension().location().toString())||p.distanceToSqr(Vec3.atCenterOf(at))>64||!ritual(l,at)||!l.mayInteract(p,at)){msg(p,"Ritual is no longer available.");return;}
@@ -203,6 +207,10 @@ public final class DoorsEvents {
         PortalLogic.cleanupAnchors(e.getServer());
         PortalLogic.cleanupDoors(e.getServer());
         PortalLogic.expire(e.getServer());
+    }
+    @SubscribeEvent public static void placed(BlockEvent.EntityPlaceEvent e){
+        if(e.getLevel() instanceof ServerLevel l && e.getPlacedBlock().is(Blocks.BEACON))
+            RitualDrawing.tryComplete(l,e.getPos());
     }
     @SubscribeEvent public static void broken(BlockEvent.BreakEvent e){
         if(!(e.getLevel() instanceof ServerLevel l))return;
