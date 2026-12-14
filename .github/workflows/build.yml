@@ -26,7 +26,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import zipfile, struct, zlib, json
-          with zipfile.ZipFile('build/libs/doors-dimension-neoforge-1.21.1-0.5.0.jar') as jar:
+          with zipfile.ZipFile('build/libs/doors-dimension-neoforge-1.21.1-0.5.1.jar') as jar:
               model=json.loads(jar.read('assets/doorsdimension/models/item/lich_key.json'))
               ns,path=model['textures']['layer0'].split(':',1)
               data=jar.read(f'assets/{ns}/textures/{path}.png')
@@ -50,17 +50,17 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: doors-dimension-0.5.0
-          path: build/libs/doors-dimension-neoforge-1.21.1-0.5.0.jar
+          name: doors-dimension-0.5.1
+          path: build/libs/doors-dimension-neoforge-1.21.1-0.5.1.jar
           if-no-files-found: error
       - name: Publish experimental release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=v0.5.0
-          jar=build/libs/doors-dimension-neoforge-1.21.1-0.5.0.jar
+          tag=v0.5.1
+          jar=build/libs/doors-dimension-neoforge-1.21.1-0.5.1.jar
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "$jar" --clobber
           else
-            gh release create "$tag" "$jar" --target "$GITHUB_SHA" --prerelease --title "Doors Dimension 0.5.0 (experimental)" --notes "Minecraft 1.21.1 / NeoForge 21.1.209. Requires Dynamic Dimensions AR Edition 0.9.1 and Bad Packets 0.8.2. Lich Key right-click controls, private door locks and recoverable attached Linking Nodes. Compilation is not in-game testing. Back up existing saves."
+            gh release create "$tag" "$jar" --target "$GITHUB_SHA" --prerelease --title "Doors Dimension 0.5.1 (experimental)" --notes "Minecraft 1.21.1 / NeoForge 21.1.209. Requires Dynamic Dimensions AR Edition 0.9.1 and Bad Packets 0.8.2. Hidden attached nodes, five-second physical door closure and exit-aligned teleportation. Compilation is not in-game testing. Back up existing saves."
           fi

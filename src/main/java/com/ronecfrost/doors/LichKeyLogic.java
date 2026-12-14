@@ -124,7 +124,7 @@ final class LichKeyLogic {
             remove(server,e.key);
             DoorsEvents.cooldown.remove(p.getUUID());
             PortalLogic.arrive(dest,e.target);
-            p.teleportTo(dest,landing.getX()+.5,landing.getY(),landing.getZ()+.5,p.getYRot(),p.getXRot());
+            p.teleportTo(dest,landing.getX()+.5,landing.getY(),landing.getZ()+.5,PortalLogic.exitYaw(e.target.pos(),landing),p.getXRot());
             PortalLogic.sync(p);
             return true;
         }

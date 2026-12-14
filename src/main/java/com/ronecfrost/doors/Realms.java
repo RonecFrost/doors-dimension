@@ -21,7 +21,7 @@ public final class Realms {
     public static final int SURFACE=11;
     public static final String PREFIX="realm/";
     static final Gson GSON=new GsonBuilder().setPrettyPrinting().create();
-    static class State { Map<String,Realm> realms=new LinkedHashMap<>(); Map<String,Anchor> anchors=new LinkedHashMap<>(); Map<String,Link> links=new LinkedHashMap<>(); Map<String,End> keys=new LinkedHashMap<>(); Map<String,String> locks=new LinkedHashMap<>(); Map<String,String> nodes=new LinkedHashMap<>(); boolean physicalNodesMigrated; }
+    static class State { Map<String,Realm> realms=new LinkedHashMap<>(); Map<String,Anchor> anchors=new LinkedHashMap<>(); Map<String,Link> links=new LinkedHashMap<>(); Map<String,End> keys=new LinkedHashMap<>(); Map<String,String> locks=new LinkedHashMap<>(); Map<String,String> nodes=new LinkedHashMap<>(); Map<String,Long> doorCloses=new LinkedHashMap<>(); boolean physicalNodesMigrated; }
     static class Realm { String id,name,originWorld; int originX,originZ; Realm(String n,ServerLevel l,BlockPos p){id=UUID.randomUUID().toString();name=n;originWorld=l.dimension().location().toString();originX=p.getX();originZ=p.getZ();} }
     static record End(String world,int x,int y,int z) {
         static End at(Level l,BlockPos p){return new End(l.dimension().location().toString(),p.getX(),p.getY(),p.getZ());}
@@ -48,6 +48,7 @@ public final class Realms {
         if(state.keys==null)state.keys=new LinkedHashMap<>();
         if(state.locks==null)state.locks=new LinkedHashMap<>();
         if(state.nodes==null)state.nodes=new LinkedHashMap<>();
+        if(state.doorCloses==null)state.doorCloses=new LinkedHashMap<>();
         DoorAttachments.migrate(s);
         for(Realm r:state.realms.values())load(s,r);
     }

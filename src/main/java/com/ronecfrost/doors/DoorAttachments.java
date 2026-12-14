@@ -47,17 +47,4 @@ final class DoorAttachments {
         ItemEntity drop=new ItemEntity(l,pos.getX()+.5,pos.getY()+.5,pos.getZ()+.5,item);
         if(l.addFreshEntity(drop))Realms.state.nodes.remove(end.key());
     }
-    static void retrieve(ServerPlayer p,ServerLevel l,Realms.End end){
-        if(!l.mayInteract(p,end.pos()))return;
-        if(DoorLocks.locked(end)){DoorsEvents.msg(p,"This node cannot be removed while the connection is locked.");return;}
-        String data=Realms.state.nodes.get(end.key());if(data==null)return;
-        ItemStack item=decode(l,data);if(item.isEmpty())return;
-        var link=Realms.linkAt(end);
-        List<Realms.End> affected=new ArrayList<>();
-        if(link!=null)for(var e:link.ends)PortalLogic.close(l.getServer(),e,affected);
-        DoorLocks.clearPair(end);Realms.state.nodes.remove(end.key());Realms.remove(end);Realms.save();
-        if(!p.getInventory().add(item)&&!item.isEmpty())p.drop(item,false);
-        if(link!=null)for(var e:link.ends){ServerLevel level=e.level(l.getServer());if(level!=null)PortalLogic.syncNearby(level,e.pos());}
-        PortalLogic.syncNearby(l,end.pos());DoorsEvents.msg(p,"Linking Node retrieved.");
-    }
 }

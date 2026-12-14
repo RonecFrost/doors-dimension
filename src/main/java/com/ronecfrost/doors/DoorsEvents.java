@@ -67,15 +67,6 @@ public final class DoorsEvents {
             }
             return;
         }
-        if(stack.isEmpty()&&e.getEntity().isShiftKeyDown()&&l.getBlockState(pos).getBlock() instanceof DoorBlock){
-            if(l.isClientSide){return;} // server determines whether a node is attached
-            if(e.getEntity() instanceof ServerPlayer p&&l instanceof ServerLevel sl){
-                var endpoint=Realms.End.at(l,lower(l,pos));
-                if(Realms.state.nodes.containsKey(endpoint.key())){
-                    cancel(e);DoorAttachments.retrieve(p,sl,endpoint);return;
-                }
-            }
-        }
         if(l.getBlockState(pos).getBlock() instanceof DustBlock && stack.isEmpty()){
             cancel(e);
             if(l instanceof ServerLevel sl && e.getEntity() instanceof ServerPlayer player && sl.mayInteract(player,pos))
@@ -198,7 +189,7 @@ public final class DoorsEvents {
         if(!Realms.anchored(realm)){msg(p,"This dimension has no active anchor.");return;}
         if(!door(l,pos))return;
         var endpoint=Realms.End.at(l,pos);if(Realms.keyReserved(endpoint)){msg(p,"This door is reserved by a Lich Key.");return;}var old=Realms.linkAt(endpoint);
-        if(old!=null){msg(p,"This door already has a node. Sneak-right-click with an empty hand to retrieve it.");return;}
+        if(old!=null){msg(p,"This door cannot accept another Linking Node.");return;}
         String key=realm+"|"+code;
         var link=Realms.state.links.get(key);
         if(link==null)link=new Realms.Link(realm,code,false);
@@ -228,6 +219,7 @@ public final class DoorsEvents {
         if(DoorLocks.locked(endpoint))return;
         PortalLogic.cleanupAnchors(l.getServer());
         if(!Realms.anchored(link.realm)){msg(p,"This dimension has no active anchor.");return;}
+        PortalLogic.cancelDoorClose(endpoint);
         if(Realms.open.remove(endpoint.key())!=null){setOpen(l,endpoint.pos(),false);PortalLogic.syncNearby(l,endpoint.pos());return;}
         DoorsEvents.cooldown.remove(p.getUUID());
         Realms.open.put(endpoint.key(),l.getGameTime()+200);setOpen(l,endpoint.pos(),true);PortalLogic.syncNearby(l,endpoint.pos());
@@ -242,6 +234,7 @@ public final class DoorsEvents {
         PortalLogic.cleanupAnchors(e.getServer());
         PortalLogic.cleanupDoors(e.getServer());
         PortalLogic.expire(e.getServer());
+        PortalLogic.finishDoorCloses(e.getServer());
         LichKeyLogic.cleanup(e.getServer());
         DoorLocks.cleanup(e.getServer());
     }
