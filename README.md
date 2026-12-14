@@ -49,3 +49,9 @@ Placed gold dust now starts as an isolated dot, never auto-connects and uses ori
 - Blank linking nodes have a parchment, ink and feather sprite; writing any code adds ink scribbles. Attunement adds the normal enchantment glint whether written or blank. Inventory tooltips show code and realm name. Previously crafted notes refresh visual metadata when carried; existing custom names remain untouched.
 - Dust still starts as a dot. Placing the final dust or placing the beacon in an otherwise complete 44-dust ritual automatically draws the exact octagon, diamond and four spokes without unwanted diagonal branches. Shift-right-click the completed beacon with an empty hand to redraw existing rituals. Manual edits remain cosmetic.
 - Diagonal dust arms are two pixel lanes wider. Cardinal arms and inventory dust texture are unchanged. No added dependencies.
+
+## 0.4.0 Lich Key
+- Craft with four netherite ingots and one beacon (middle row N N B; bottom row N N empty). Golden sideways skull-key sprite; bound keys glint and show realm name and destination coordinates.
+- Right-click an unlinked door inside an anchored Doors Dimension to bind or rebind the reusable key. The door is reserved for this key and cannot be used as a normal coded link. Destroying the door invalidates the binding; the key can be rebound.
+- Sneak + right-click air to create a two-sided, nonphysical escape portal one or two blocks ahead, if unobstructed. The first player to use it teleports beside the bound door, consuming the portal, not the key. It disappears after 15 seconds if unused. One active portal per key and summoner; no persistent source endpoint. Portal is available in any dimension where placement is permitted, including its own realm.
+- Losing all anchors disables the key and closes its active portal; restoring an anchor restores intact bindings. Bindings survive restarts, active escape portals do not. No additional dependencies. Player traversal only.

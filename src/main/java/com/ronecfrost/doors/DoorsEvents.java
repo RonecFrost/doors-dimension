@@ -52,10 +52,20 @@ public final class DoorsEvents {
             &&lo.getValue(DoorBlock.HALF)==DoubleBlockHalf.LOWER&&hi.getValue(DoorBlock.HALF)==DoubleBlockHalf.UPPER;
     }
     static void cancel(PlayerInteractEvent.RightClickBlock e){e.setCanceled(true);e.setCancellationResult(InteractionResult.SUCCESS);}
-    @SubscribeEvent public static void started(ServerStartedEvent e){pending.clear();cooldown.clear();Realms.read(e.getServer());}
-    @SubscribeEvent public static void stopping(ServerStoppingEvent e){Realms.save();pending.clear();cooldown.clear();}
+    @SubscribeEvent public static void started(ServerStartedEvent e){pending.clear();cooldown.clear();LichKeyLogic.reset();Realms.read(e.getServer());}
+    @SubscribeEvent public static void stopping(ServerStoppingEvent e){Realms.save();pending.clear();cooldown.clear();LichKeyLogic.reset();}
     @SubscribeEvent public static void use(PlayerInteractEvent.RightClickBlock e){
         Level l=e.getLevel();BlockPos pos=e.getPos();ItemStack stack=e.getItemStack();
+        if(stack.is(DoorsMod.LICH_KEY.get())){
+            if(l.getBlockState(pos).getBlock() instanceof DoorBlock){
+                cancel(e);
+                if(e.getEntity() instanceof ServerPlayer p&&l instanceof ServerLevel sl)LichKeyLogic.bind(p,sl,lower(l,pos),stack);
+            }else if(e.getEntity().isShiftKeyDown()){
+                // Only an air click summons a portal; prevent use-on-block fallback.
+                cancel(e);
+            }
+            return;
+        }
         if(l.getBlockState(pos).getBlock() instanceof DustBlock && stack.isEmpty()){
             cancel(e);
             if(l instanceof ServerLevel sl && e.getEntity() instanceof ServerPlayer player && sl.mayInteract(player,pos))
@@ -102,6 +112,12 @@ public final class DoorsEvents {
         }
     }
     @SubscribeEvent public static void item(PlayerInteractEvent.RightClickItem e){
+        if(e.getItemStack().is(DoorsMod.LICH_KEY.get())){
+            if(!e.getEntity().isShiftKeyDown())return;
+            e.setCanceled(true);e.setCancellationResult(InteractionResult.SUCCESS);
+            if(e.getEntity() instanceof ServerPlayer p)LichKeyLogic.open(p,e.getItemStack());
+            return;
+        }
         if(!e.getItemStack().is(DoorsMod.NOTE.get()))return;
         e.setCanceled(true);e.setCancellationResult(InteractionResult.SUCCESS);
         if(e.getEntity() instanceof ServerPlayer p){
@@ -172,7 +188,7 @@ public final class DoorsEvents {
         PortalLogic.cleanupAnchors(l.getServer());
         if(!Realms.anchored(realm)){msg(p,"This dimension has no active anchor.");return;}
         if(!door(l,pos))return;
-        var endpoint=Realms.End.at(l,pos);var old=Realms.linkAt(endpoint);
+        var endpoint=Realms.End.at(l,pos);if(Realms.keyReserved(endpoint)){msg(p,"This door is reserved by a Lich Key.");return;}var old=Realms.linkAt(endpoint);
         if(old!=null){
             if(p.isShiftKeyDown()&&!old.ritual&&old.realm.equals(realm)&&old.code.equals(code)){Realms.remove(endpoint);msg(p,"Door unlinked.");}
             else msg(p,"This door is already linked.");return;
@@ -207,6 +223,7 @@ public final class DoorsEvents {
         PortalLogic.cleanupAnchors(e.getServer());
         PortalLogic.cleanupDoors(e.getServer());
         PortalLogic.expire(e.getServer());
+        LichKeyLogic.cleanup(e.getServer());
     }
     @SubscribeEvent public static void placed(BlockEvent.EntityPlaceEvent e){
         if(e.getLevel() instanceof ServerLevel l && e.getPlacedBlock().is(Blocks.BEACON))

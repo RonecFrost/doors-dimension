@@ -54,8 +54,9 @@ final class PortalLogic {
         return result;
     }
     static void sync(ServerPlayer p){
-        var planes=nearby(p,RANGE).stream().sorted(Comparator.comparingDouble(n->p.distanceToSqr(Vec3.atCenterOf(n.endpoint.pos())))).limit(512)
-            .map(n->new DoorsNetwork.Plane(n.endpoint.pos(),n.facing.getAxis()==Direction.Axis.X)).toList();
+        List<DoorsNetwork.Plane> planes=new ArrayList<>(LichKeyLogic.planes(p,RANGE));
+        nearby(p,RANGE).stream().sorted(Comparator.comparingDouble(n->p.distanceToSqr(Vec3.atCenterOf(n.endpoint.pos())))).limit(Math.max(0,512-planes.size()))
+            .map(n->new DoorsNetwork.Plane(n.endpoint.pos(),n.facing.getAxis()==Direction.Axis.X)).forEach(planes::add);
         PacketDistributor.sendToPlayer(p,new DoorsNetwork.Portals(p.serverLevel().dimension().location().toString(),planes));
     }
     static void syncNearby(ServerLevel l,BlockPos pos){
@@ -167,6 +168,7 @@ final class PortalLogic {
         ServerLevel l=p.serverLevel();long now=l.getGameTime();
         if(p.tickCount%5==0)sync(p);
         if(DoorsEvents.cooldown.getOrDefault(p.getUUID(),0L)>now)return;
+        if(LichKeyLogic.enter(p))return;
         for(Nearby n:nearby(p,3)){
             var a=n.endpoint;BlockPos pos=a.pos();
             double dx=Math.abs(p.getX()-pos.getX()-0.5),dz=Math.abs(p.getZ()-pos.getZ()-0.5);

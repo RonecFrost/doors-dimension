@@ -21,7 +21,7 @@ public final class Realms {
     public static final int SURFACE=11;
     public static final String PREFIX="realm/";
     static final Gson GSON=new GsonBuilder().setPrettyPrinting().create();
-    static class State { Map<String,Realm> realms=new LinkedHashMap<>(); Map<String,Anchor> anchors=new LinkedHashMap<>(); Map<String,Link> links=new LinkedHashMap<>(); }
+    static class State { Map<String,Realm> realms=new LinkedHashMap<>(); Map<String,Anchor> anchors=new LinkedHashMap<>(); Map<String,Link> links=new LinkedHashMap<>(); Map<String,End> keys=new LinkedHashMap<>(); }
     static class Realm { String id,name,originWorld; int originX,originZ; Realm(String n,ServerLevel l,BlockPos p){id=UUID.randomUUID().toString();name=n;originWorld=l.dimension().location().toString();originX=p.getX();originZ=p.getZ();} }
     static record End(String world,int x,int y,int z) {
         static End at(Level l,BlockPos p){return new End(l.dimension().location().toString(),p.getX(),p.getY(),p.getZ());}
@@ -45,6 +45,7 @@ public final class Realms {
         opening.clear();open.clear();state=new State();
         try{if(Files.exists(file)){State loaded=GSON.fromJson(Files.readString(file),State.class);if(loaded!=null)state=loaded;}}
         catch(Exception e){throw new IllegalStateException("Unable to read Doors Dimension data; refusing to overwrite it",e);}
+        if(state.keys==null)state.keys=new LinkedHashMap<>();
         for(Realm r:state.realms.values())load(s,r);
     }
     static void save(){
@@ -72,6 +73,7 @@ public final class Realms {
     // A realm is accessible while at least one established, intact anchor remains.
     // Unloaded anchor chunks retain their last known valid state without force-loading.
     static boolean anchored(String realm){return state.anchors.values().stream().anyMatch(a->realm.equals(a.realm));}
+    static boolean keyReserved(End e){return state.keys.containsValue(e);}
     static Link linkAt(End e){return state.links.values().stream().filter(l->l.ends.contains(e)).findFirst().orElse(null);}
     static void remove(End e){
         var it=state.links.entrySet().iterator(); boolean changed=false;
