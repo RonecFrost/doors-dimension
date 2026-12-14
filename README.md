@@ -29,6 +29,8 @@ No in-game tests yet. Magical openings currently use the ordinary open-door appe
 - Runtime dependency updated to Dynamic Dimensions AR Edition 0.9.1+75e1622e-dirty (CurseForge file 7707789).
 - Back up old saves before migration; missing endpoints from previously destroyed anchor doors cannot be reconstructed automatically. Rendering compatibility with shader mods is not yet tested.
 
-## 0.2.1
+## 0.2.2
 - Destroying an anchor beacon removes both permanent portal planes owned by that beacon, including the counterpart in another dimension. The named realm, builds, other anchors and ordinary coded links remain intact. Loaded anchor positions are validated against actual block state each server tick; old orphan ritual links are pruned automatically. Unloaded beacon chunks are not force-loaded for validation. Rebuild and name an anchor as before to reconnect.
 - New custom 16x16 glowstone-style golden dust inventory sprite with scattered red flecks; placed dust is unchanged.
+
+Use 0.2.2 or newer rather than the intermediate 0.2.1 build, which had an anchor-key parsing defect.
